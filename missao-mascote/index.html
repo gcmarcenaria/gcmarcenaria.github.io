@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Missão Mascote</title>
+<meta name="theme-color" content="#ff8a3d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Missão Mascote">
+<style>
+/* Plano: jogo para celular, cores vivas e alvos grandes. Topo com moedas/fichas/nível, conteúdo no meio, barra de 4 abas embaixo. */
+:root{--bg:#fff7ee;--card:#fff;--tx:#2b2233;--mut:#7a6f82;--ln:#f0e2d2;--or:#ff8a3d;--or2:#ffe6d3;--rx:#7b5cff;--rx2:#ece6ff;--vd:#22b573;--vm:#ff4d6d;--am:#ffc93c;--r:20px}
+[hidden]{display:none!important}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0}
+body{background:var(--bg);color:var(--tx);font:17px/1.4 "Trebuchet MS",system-ui,-apple-system,Roboto,sans-serif;padding-bottom:calc(86px + env(safe-area-inset-bottom));user-select:none;-webkit-user-select:none;overflow-x:hidden}
+h1,h2,h3{margin:0;line-height:1.15}button,input,select{font:inherit;color:inherit}
+.card{background:var(--card);border-radius:var(--r);padding:16px;margin:12px;box-shadow:0 3px 0 var(--ln)}
+.btn{border:0;border-radius:14px;padding:13px 18px;background:var(--or);color:#fff;font-weight:800;cursor:pointer;box-shadow:0 4px 0 #d96a22;font-size:17px}.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #d96a22}
+.btn.rx{background:var(--rx);box-shadow:0 4px 0 #5a3fd6}.btn.sec{background:var(--or2);color:#c25a14;box-shadow:0 4px 0 #f3c7a5}.btn.cinza{background:#eee;color:var(--mut);box-shadow:0 4px 0 #ddd}.btn.mini{padding:8px 12px;font-size:14px}
+input,select{width:100%;padding:12px;border:2px solid var(--ln);border-radius:12px;background:#fff;user-select:text;-webkit-user-select:text}
+.mut{color:var(--mut);font-size:15px}.sm{font-size:13px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="aviso-mudou" style="position:sticky;top:0;z-index:99999;background:#f5a623;color:#111;padding:10px 14px;font:600 14px/1.35 system-ui,sans-serif">A Missão Mascote mudou de endereço. Responsável: em Ajustes, toque em <b>Exportar</b> aqui. Depois abra o endereço novo, instale de novo e use <b>Importar</b>. <a href="https://gc-tecno.github.io/missao-mascote/" style="color:#111;text-decoration:underline">Abrir o endereço novo</a></div>
+
+<style>
+#topo{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(10px + env(safe-area-inset-top)) 12px 8px;display:flex;align-items:center;gap:10px}
+#topo .av{width:46px;height:46px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:28px;box-shadow:0 3px 0 var(--ln);border:0;cursor:pointer;flex:none}
+#topo .nome{font-weight:800;font-size:15px}.barra{height:10px;background:var(--ln);border-radius:9px;overflow:hidden;margin-top:3px}.barra div{height:100%;background:linear-gradient(90deg,var(--rx),#b49cff);border-radius:9px;transition:width .5s}
+.pill{background:var(--card);border-radius:99px;padding:5px 10px;font-weight:800;font-size:15px;box-shadow:0 3px 0 var(--ln);white-space:nowrap}
+</style>
+<div id="topo" hidden>
+  <button class="av" id="t-av" aria-label="Trocar jogador"></button>
+  <div style="flex:1;min-width:0"><div class="nome" id="t-nome"></div><div class="barra"><div id="t-xp"></div></div><div class="sm mut" id="t-niv"></div></div>
+  <span class="pill" id="t-moedas">🪙 0</span><span class="pill" id="t-fichas">🎟️ 0</span>
+</div>
+
+<main id="main"></main>
+
+<style>
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);display:flex;padding:6px 6px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -2px 0 var(--ln);z-index:6}
+nav button{flex:1;border:0;background:none;padding:4px 0;font-size:12px;font-weight:800;color:var(--mut);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px}
+nav button span{font-size:26px;line-height:1.1;filter:grayscale(.6);opacity:.7}nav button.on{color:var(--or)}nav button.on span{filter:none;opacity:1;transform:scale(1.12)}
+#toast{position:fixed;left:50%;top:calc(80px + env(safe-area-inset-top));transform:translateX(-50%) scale(.9);background:var(--tx);color:#fff;padding:12px 18px;border-radius:16px;font-weight:800;opacity:0;pointer-events:none;transition:all .25s;z-index:30;text-align:center;max-width:90%}#toast.on{opacity:1;transform:translateX(-50%) scale(1)}
+.confete{position:fixed;top:-40px;font-size:26px;z-index:40;pointer-events:none;animation:cai 1.8s ease-in forwards}@keyframes cai{to{transform:translateY(110vh) rotate(540deg);opacity:.2}}
+.modal{position:fixed;inset:0;background:#0008;display:grid;place-items:center;z-index:50;padding:18px}.modal .card{max-width:360px;width:100%;margin:0;text-align:center}
+</style>
+<nav id="nav" hidden>
+  <button data-tela="missoes" class="on"><span>🗺️</span>Missões</button>
+  <button data-tela="mascote"><span>🐾</span>Mascote</button>
+  <button data-tela="jogos"><span>🎮</span>Jogos</button>
+  <button data-tela="loja"><span>🛍️</span>Loja</button>
+</nav>
+<div id="toast"></div>
+
+<!-- estilos das telas -->
+<style>
+.mis{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:18px;padding:12px 14px;margin:8px 12px;box-shadow:0 3px 0 var(--ln);cursor:pointer;border:3px solid transparent;transition:transform .1s}
+.mis:active{transform:scale(.98)}.mis .em{font-size:34px;width:44px;text-align:center}.mis .tx{flex:1;font-weight:800}.mis .pr{font-weight:800;color:#c25a14;font-size:15px;white-space:nowrap}
+.mis.ok{border-color:var(--vd);background:#e9fbf2}.mis.ok .pr{color:var(--vd)}.mis.pend{border-color:var(--am);background:#fff8e1}
+.per{margin:16px 16px 4px;font-weight:800;color:var(--mut);font-size:14px;text-transform:uppercase;letter-spacing:.5px}
+.prog{height:16px;background:var(--ln);border-radius:9px;overflow:hidden}.prog div{height:100%;background:linear-gradient(90deg,var(--vd),#7be0a8);transition:width .5s}
+.palco{position:relative;height:300px;border-radius:24px;margin:12px;overflow:hidden;display:grid;place-items:center;box-shadow:0 4px 0 var(--ln)}
+.pet{position:relative;line-height:1;cursor:pointer;animation:bob 2.4s ease-in-out infinite;filter:drop-shadow(0 8px 6px #0003)}
+@keyframes bob{50%{transform:translateY(-10px)}}.pet.pula{animation:pula .5s}@keyframes pula{40%{transform:translateY(-40px) scale(1.1)}}
+.ovo{animation:treme 2s ease-in-out infinite}@keyframes treme{0%,80%,100%{transform:rotate(0)}85%{transform:rotate(-8deg)}90%{transform:rotate(8deg)}95%{transform:rotate(-5deg)}}
+.aura{position:absolute;inset:-30px;border-radius:50%;background:radial-gradient(circle,#fff7 0,#fff0 65%);animation:pulsa 2s infinite}@keyframes pulsa{50%{transform:scale(1.15);opacity:.6}}
+.aura.arco{background:conic-gradient(from 0deg,#ff4d6d55,#ffc93c55,#22b57355,#7b5cff55,#ff4d6d55);filter:blur(14px);animation:gira 4s linear infinite}@keyframes gira{to{transform:rotate(360deg)}}
+.acc{position:absolute;line-height:1}.coracao{position:absolute;font-size:28px;animation:sobe 1s forwards;pointer-events:none}@keyframes sobe{to{transform:translateY(-80px);opacity:0}}
+.stat{display:flex;align-items:center;gap:8px;margin:8px 0}.stat b{width:96px;font-size:15px}.stat .prog{flex:1;height:14px}
+.badges{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}.badges div{background:var(--bg);border-radius:14px;padding:8px 2px;font-size:11px;font-weight:700;color:var(--mut)}.badges span{display:block;font-size:30px}.badges .off span{filter:grayscale(1);opacity:.35}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.item{background:var(--card);border-radius:18px;padding:12px;text-align:center;box-shadow:0 3px 0 var(--ln);border:3px solid transparent;cursor:pointer}.item .em{font-size:38px;display:block}.item b{display:block;font-size:14px;margin-top:4px}.item.usando{border-color:var(--rx)}.item.caro{opacity:.55}
+.jogo{display:flex;gap:12px;align-items:center;background:var(--card);border-radius:20px;padding:14px;margin:10px 12px;box-shadow:0 3px 0 var(--ln);cursor:pointer}.jogo .em{font-size:44px}.jogo .tx{flex:1}
+.tabs{display:flex;gap:6px;margin:10px 12px;overflow-x:auto}.tabs button{border:0;background:var(--card);border-radius:99px;padding:8px 14px;font-weight:800;cursor:pointer;box-shadow:0 3px 0 var(--ln);white-space:nowrap}.tabs button.on{background:var(--rx);color:#fff;box-shadow:0 3px 0 #5a3fd6}
+.row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:2px solid var(--bg)}.row:last-child{border:0}.grow{flex:1;min-width:0;word-wrap:break-word}
+.x{border:0;background:none;color:var(--mut);font-size:18px;cursor:pointer;padding:4px 8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{border:2px solid var(--ln);background:#fff;border-radius:99px;padding:6px 11px;cursor:pointer;font-weight:700;font-size:14px}.chips button.on{border-color:var(--rx);background:var(--rx2);color:var(--rx)}
+label{display:block;font-weight:700;font-size:14px;color:var(--mut);margin:10px 0 4px}
+.pets{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.pets button{font-size:36px;border:3px solid var(--ln);background:#fff;border-radius:16px;padding:8px 0;cursor:pointer}.pets button.on{border-color:var(--or);background:var(--or2)}
+.pin{display:flex;gap:10px;justify-content:center;margin:12px 0}.pin span{width:18px;height:18px;border-radius:50%;background:var(--ln)}.pin span.on{background:var(--rx)}
+.teclado{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.teclado button{font-size:24px;font-weight:800;padding:12px 0;border-radius:14px;border:0;background:var(--bg);cursor:pointer}
+/* jogos */
+.arena{position:relative;height:min(62vh,440px);margin:12px;border-radius:24px;background:linear-gradient(#dff3ff,#fff3e3);overflow:hidden;box-shadow:0 4px 0 var(--ln);touch-action:manipulation}
+.alvo{position:absolute;font-size:44px;border:0;background:none;cursor:pointer;animation:surge .2s;padding:0;line-height:1}@keyframes surge{from{transform:scale(0)}}
+.alvo.some{animation:some .25s forwards}@keyframes some{to{transform:scale(0);opacity:0}}
+.hud{display:flex;justify-content:space-between;margin:0 16px;font-weight:800;font-size:18px}
+.cartas{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px}.carta{aspect-ratio:3/4;border-radius:14px;border:0;font-size:36px;cursor:pointer;background:var(--rx);color:transparent;box-shadow:0 4px 0 #5a3fd6;transition:transform .2s}
+.carta.vira{background:#fff;color:inherit;box-shadow:0 4px 0 var(--ln);transform:scale(1.03)}.carta.par{background:#e9fbf2;box-shadow:0 4px 0 #b9ebd2}
+.pads{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px auto;max-width:340px;padding:0 12px}.pad{aspect-ratio:1;border-radius:24px;border:0;cursor:pointer;opacity:.45;transition:opacity .1s,transform .1s}.pad.luz{opacity:1;transform:scale(1.05)}
+.timer{font-size:72px;font-weight:800;text-align:center;font-variant-numeric:tabular-nums}
+</style>
+
+<script>
+/* ================= base ================= */
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad2=n=>String(n).padStart(2,"0"),dStr=d=>d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate());
+const hoje=()=>dStr(new Date()),ontem=()=>{const d=new Date();d.setDate(d.getDate()-1);return dStr(d)};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const KEY="missao-mascote-v1";
+const PETS={dragao:"🐉",dino:"🦖",robo:"🤖",gato:"🐱",raposa:"🦊",unicornio:"🦄",polvo:"🐙",alien:"👽",panda:"🐼",leao:"🦁",coruja:"🦉",tubarao:"🦈"};
+const NIV=[0,40,120,250,450,750,1150,1700,2400];
+const ESTAGIO=["Ovo","Filhote","Jovem","Aventureiro","Herói","Lendário","Mítico","Cósmico","Supremo"];
+const ITENS=[{id:"bone",em:"🧢",slot:"cab",p:30,n:"Boné"},{id:"laco",em:"🎀",slot:"cab",p:25,n:"Laço"},{id:"cartola",em:"🎩",slot:"cab",p:45,n:"Cartola"},{id:"coroa",em:"👑",slot:"cab",p:90,n:"Coroa"},{id:"capacete",em:"⛑️",slot:"cab",p:40,n:"Capacete"},
+  {id:"oculos",em:"🕶️",slot:"ros",p:35,n:"Óculos"},{id:"bola",em:"⚽",slot:"lado",p:20,n:"Bola"},{id:"skate",em:"🛹",slot:"lado",p:40,n:"Skate"},{id:"guitarra",em:"🎸",slot:"lado",p:55,n:"Guitarra"},{id:"game",em:"🎮",slot:"lado",p:50,n:"Videogame"},{id:"foguete",em:"🚀",slot:"lado",p:110,n:"Foguete"},{id:"trofeu",em:"🏆",slot:"lado",p:150,n:"Troféu"}];
+const CEN=[{id:"campo",n:"Campo",p:0,bg:"linear-gradient(#bfe6ff 55%,#a8e07f 55%)"},{id:"praia",n:"Praia",p:40,bg:"linear-gradient(#8fd8ff 50%,#3fb8e6 50% 62%,#ffe2a3 62%)"},
+  {id:"cidade",n:"Cidade",p:60,bg:"linear-gradient(#ffd6a5,#ffadad 55%,#6c6f93 55%)"},{id:"floresta",n:"Floresta",p:70,bg:"radial-gradient(circle at 50% 120%,#2f8f4e 40%,#7cc576 41% 60%,#d8f5c3 61%)"},
+  {id:"espaco",n:"Espaço",p:90,bg:"radial-gradient(circle at 20% 20%,#fff 1px,transparent 2px) 0 0/40px 40px,radial-gradient(circle at 70% 60%,#fff 1px,transparent 2px) 0 0/55px 55px,linear-gradient(#1b1240,#3b2a85)"},
+  {id:"vulcao",n:"Vulcão",p:120,bg:"linear-gradient(#ffb36b,#ff6b4a 55%,#4a2c2a 55%)"},{id:"arco",n:"Arco-íris",p:150,bg:"linear-gradient(135deg,#ffadad,#ffd6a5,#fdffb6,#caffbf,#9bf6ff,#bdb2ff)"}];
+const COMIDA=[{id:"maca",em:"🍎",n:"Maçã",p:5,e:25},{id:"sand",em:"🥪",n:"Lanche",p:10,e:50},{id:"bolo",em:"🎂",n:"Banquete",p:18,e:100}];
+const BADGES=[{id:"m1",em:"🌟",n:"1ª missão"},{id:"d1",em:"✅",n:"Dia completo"},{id:"s3",em:"🔥",n:"3 dias seguidos"},{id:"s7",em:"🏅",n:"7 dias seguidos"},{id:"s30",em:"💎",n:"30 dias seguidos"},
+  {id:"l3",em:"🐣",n:"Nível 3"},{id:"l5",em:"🦸",n:"Nível 5"},{id:"c100",em:"💰",n:"100 moedas"},{id:"c500",em:"🏦",n:"500 moedas"},{id:"f5",em:"⏱️",n:"5 focos"},{id:"j10",em:"🎯",n:"10 jogos"},{id:"rec",em:"👑",n:"Recorde"}];
+const SUGERIDAS=[["manha","🪥","Escovar os dentes",5],["manha","👕","Vestir-se sozinho",5],["manha","🎒","Arrumar a mochila",5],["tarde","📚","Fazer a lição de casa",10],["tarde","🧸","Guardar os brinquedos",5],["noite","🛁","Tomar banho",5],["noite","📖","Ler por 10 minutos",5],["noite","🛏️","Deitar no horário",5]];
+const PER={manha:"☀️ Manhã",tarde:"🌤️ Tarde",noite:"🌙 Noite"};
+
+function novoEstado(){return{players:[],missions:[],done:{},rewards:[],pedidos:[],hist:[],cfg:{pin:"",aprovar:false,jogosDia:5,moedasJogoDia:30},cur:null}}
+let S=(()=>{try{const o=JSON.parse(localStorage.getItem(KEY));return o&&o.players?o:novoEstado()}catch(e){return novoEstado()}})();
+function salvar(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast("Não foi possível salvar")}}
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+let tela="missoes",sub=null,emJogo=false;
+const P=()=>S.players.find(p=>p.id===S.cur);
+const nivel=xp=>{let n=0;NIV.forEach((v,i)=>{if(xp>=v)n=i});return n};
+
+/* ================= som e efeitos ================= */
+let AC=null;function ac(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume()}catch(e){}return AC}
+function som(f=600,d=.12,tipo="sine",vol=.18,t0=0){const a=ac();if(!a)return;try{const o=a.createOscillator(),g=a.createGain();o.type=tipo;o.frequency.value=f;o.connect(g);g.connect(a.destination);const t=a.currentTime+t0;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.start(t);o.stop(t+d)}catch(e){}}
+const tada=()=>{som(523,.15,"triangle",.2,0);som(659,.15,"triangle",.2,.12);som(784,.3,"triangle",.2,.24)};
+const erro=()=>som(180,.2,"sawtooth",.12);
+function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("on");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("on"),2000)}
+function confete(n=28){const ems=["🎉","⭐","🪙","✨","🎊","💜","🧡"];for(let i=0;i<n;i++){const s=document.createElement("span");s.className="confete";s.textContent=ems[i%ems.length];s.style.left=Math.random()*100+"vw";s.style.animationDelay=Math.random()*.5+"s";document.body.appendChild(s);setTimeout(()=>s.remove(),2500)}}
+const filaModal=[];let modalAberto=false;
+function modal(html,botoes){if(modalAberto){filaModal.push([html,botoes]);return}modalAberto=true;const d=document.createElement("div");d.className="modal";d.innerHTML=`<div class="card">${html}<div style="display:flex;gap:8px;margin-top:14px">${botoes.map((b,i)=>`<button class="btn ${b.c||""}" style="flex:1" data-i="${i}">${esc(b.t)}</button>`).join("")}</div></div>`;
+  const fecha=()=>{d.remove();modalAberto=false;if(filaModal.length){const[a,b]=filaModal.shift();setTimeout(()=>modal(a,b),150)}};d._fecha=fecha;
+  d.onclick=e=>{const b=e.target.closest("[data-i]");if(b){fecha();const f=botoes[+b.dataset.i].f;f&&f()}else if(e.target===d)fecha()};document.body.appendChild(d)}
+
+/* ================= fotos (IndexedDB, só no aparelho) ================= */
+let _db=null;
+function idb(){return _db||(_db=new Promise((ok,no)=>{try{const r=indexedDB.open("mascote-fotos",1);r.onupgradeneeded=()=>r.result.createObjectStore("f");r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}}))}
+async function fotoSet(k,blob){const d=await idb();return new Promise((ok,no)=>{const t=d.transaction("f","readwrite");t.objectStore("f").put({blob,t:Date.now()},k);t.oncomplete=ok;t.onerror=()=>no(t.error)})}
+async function fotoGet(k){const d=await idb();return new Promise(ok=>{const q=d.transaction("f").objectStore("f").get(k);q.onsuccess=()=>ok(q.result?q.result.blob:null);q.onerror=()=>ok(null)})}
+async function fotoDel(k){try{const d=await idb();d.transaction("f","readwrite").objectStore("f").delete(k)}catch(e){}}
+async function fotoLimpa(){try{const d=await idb(),lim=Date.now()-7*864e5,t=d.transaction("f","readwrite"),s=t.objectStore("f");s.openCursor().onsuccess=e=>{const c=e.target.result;if(c){if(c.value.t<lim)c.delete();c.continue()}}}catch(e){}}
+function reduzir(file){return new Promise((ok,no)=>{const img=new Image(),u=URL.createObjectURL(file);img.onload=()=>{const m=900,s=Math.min(1,m/Math.max(img.width,img.height)),c=document.createElement("canvas");c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):no(),"image/jpeg",.6)};img.onerror=()=>{URL.revokeObjectURL(u);no()};img.src=u})}
+function pedirFoto(p,m){const inp=document.createElement("input");inp.type="file";inp.accept="image/*";inp.setAttribute("capture","environment");inp.style.display="none";document.body.appendChild(inp);
+  inp.onchange=async()=>{const f=inp.files[0];inp.remove();if(!f)return;try{const b=await reduzir(f),k=dk(p)+"|"+m.id;await fotoSet(k,b);const kk=dk(p);S.done[kk]=S.done[kk]||{};S.done[kk][m.id]="pend";salvar();som(500,.15);toast("Foto enviada! Esperando o adulto 📷");render()}catch(e){toast("Não consegui salvar a foto. Tente de novo.")}};
+  inp.click()}
+
+/* ================= regras do jogo ================= */
+function diaNovo(p){const h=hoje();if(p.dia===h)return;
+  const dias=p.dia?Math.max(1,Math.round((new Date(h+"T12:00")-new Date(p.dia+"T12:00"))/864e5)):0;
+  p.energia=Math.max(0,p.energia-18*dias);p.feliz=Math.max(0,p.feliz-12*dias);
+  if(p.ultimoCompleto!==ontem()&&p.ultimoCompleto!==h)p.streak=0;
+  p.dia=h;p.jogosHoje=0;p.moedasJogoHoje=0;p.carinhos=0;salvar()}
+function ganhaBadge(p,id){if(p.badges.includes(id))return;p.badges.push(id);const b=BADGES.find(x=>x.id===id);setTimeout(()=>{tada();modal(`<div style="font-size:64px">${b.em}</div><h2>Conquista!</h2><p class="mut">${esc(b.n)}</p>`,[{t:"Uhuu!"}])},700)}
+function checaBadges(p){const l=nivel(p.xp);if(l>=2)ganhaBadge(p,"l3");if(l>=4)ganhaBadge(p,"l5");if(p.totalMoedas>=100)ganhaBadge(p,"c100");if(p.totalMoedas>=500)ganhaBadge(p,"c500");
+  if(p.streak>=3)ganhaBadge(p,"s3");if(p.streak>=7)ganhaBadge(p,"s7");if(p.streak>=30)ganhaBadge(p,"s30");if(p.focos>=5)ganhaBadge(p,"f5");if(p.jogos>=10)ganhaBadge(p,"j10")}
+function ganha(p,moedas,motivo,fichas=0){const lAntes=nivel(p.xp);p.moedas+=moedas;p.totalMoedas+=Math.max(0,moedas);p.xp+=Math.max(0,moedas);p.fichas+=fichas;
+  S.hist.unshift({pid:p.id,t:Date.now(),txt:motivo,m:moedas});S.hist=S.hist.slice(0,300);
+  const lDep=nivel(p.xp);if(lDep>lAntes)setTimeout(()=>{confete(40);tada();modal(`<div style="font-size:80px">${lDep===1?"🐣":PETS[p.pet]}</div><h2>${lDep===1?"O ovo chocou!":"Evoluiu!"}</h2><p class="mut">${esc(p.petNome)} agora é <b>${ESTAGIO[lDep]}</b> (nível ${lDep+1})</p>`,[{t:"Ver mascote",f:()=>irTela("mascote")}])},900);
+  checaBadges(p)}
+function missoesHoje(p){const dw=new Date().getDay();return S.missions.filter(m=>(m.pid==="all"||m.pid===p.id)&&(!m.dias||m.dias.includes(dw)))}
+const dk=(p,d=hoje())=>d+"|"+p.id;
+function concluir(p,m,aprovado){const k=dk(p);S.done[k]=S.done[k]||{};
+  if(S.cfg.aprovar&&!aprovado){S.done[k][m.id]="pend";salvar();som(500,.15);toast("Esperando o adulto confirmar ⏳");render();return}
+  S.done[k][m.id]="ok";ganha(p,m.moedas,m.em+" "+m.nome,1);p.feliz=Math.min(100,p.feliz+6);ganhaBadge(p,"m1");
+  const todas=missoesHoje(p);if(todas.length&&todas.every(x=>S.done[k][x.id]==="ok")&&p.bonusDia!==hoje()){p.bonusDia=hoje();p.streak=p.ultimoCompleto===ontem()?p.streak+1:(p.ultimoCompleto===hoje()?p.streak:1);p.ultimoCompleto=hoje();p.melhorStreak=Math.max(p.melhorStreak,p.streak);
+    ganha(p,10,"🎁 Bônus dia completo",1);ganhaBadge(p,"d1");checaBadges(p);setTimeout(()=>{confete(50);tada();modal(`<div style="font-size:64px">🏆</div><h2>Dia completo!</h2><p class="mut">+10 🪙 e +1 🎟️ de bônus<br>Sequência: <b>${p.streak} dia${p.streak>1?"s":""}</b> 🔥</p>`,[{t:"Demais!"}])},400)}
+  else{confete(16);tada();toast(`+${m.moedas} 🪙  +1 🎟️`)}
+  salvar();render()}
+
+/* ================= navegação ================= */
+function irTela(t){tela=t;sub=null;window.scrollTo(0,0);render()}
+$("#nav").onclick=e=>{const b=e.target.closest("[data-tela]");if(b&&!emJogo){ac();irTela(b.dataset.tela)}};
+$("#t-av").onclick=()=>{if(!emJogo){tela="jogadores";render()}};
+
+function render(){if(emJogo)return;const p=P();
+  const semJogo=!S.cfg.pin||!S.players.length;
+  $("#topo").hidden=$("#nav").hidden=semJogo||tela==="pais"||tela==="jogadores";
+  if(semJogo){telaInicio();return}
+  if(!p){S.cur=S.players[0].id;salvar();return render()}
+  diaNovo(p);
+  const l=nivel(p.xp),ini=NIV[l],prox=NIV[l+1];
+  $("#t-av").textContent=l===0?"🥚":PETS[p.pet];$("#t-nome").textContent=p.nome;
+  $("#t-xp").style.width=prox?(100*(p.xp-ini)/(prox-ini))+"%":"100%";$("#t-niv").textContent=`Nível ${l+1} · ${ESTAGIO[l]}`+(prox?` · faltam ${prox-p.xp} XP`:"");
+  $("#t-moedas").textContent="🪙 "+p.moedas;$("#t-fichas").textContent="🎟️ "+p.fichas;
+  $$("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.tela===tela));
+  ({missoes:telaMissoes,mascote:telaMascote,jogos:telaJogos,loja:telaLoja,pais:telaPais,jogadores:telaJogadores,foco:telaFoco}[tela]||telaMissoes)(p)}
+
+/* ================= início / configuração ================= */
+let setup={pin:"",pet:"dragao"};
+function telaInicio(){const m=$("#main");
+  if(!S.cfg.pin){m.innerHTML=`<div style="text-align:center;padding:calc(40px + env(safe-area-inset-top)) 20px 10px"><div style="font-size:90px" class="ovo">🥚</div><h1 style="font-size:30px;margin-top:10px">Missão Mascote</h1><p class="mut">Cumpra missões de verdade, ganhe moedas e faça seu mascote evoluir!</p></div>
+    <div class="card"><h3>👋 Primeiro, um adulto</h3><p class="mut">Crie uma senha de 4 números. Ela protege a área dos pais, onde ficam as missões, os prêmios e as configurações.</p>
+    <div class="pin" id="pin-dots">${"<span></span>".repeat(4)}</div><div class="teclado" id="tec">${[1,2,3,4,5,6,7,8,9,"",0,"⌫"].map(k=>k===""?"<span></span>":`<button data-k="${k}">${k}</button>`).join("")}</div></div>`;
+    setup.pin="";$("#tec").onclick=e=>{const b=e.target.closest("[data-k]");if(!b)return;const k=b.dataset.k;if(k==="⌫")setup.pin=setup.pin.slice(0,-1);else if(setup.pin.length<4)setup.pin+=k;
+      $$("#pin-dots span").forEach((s,i)=>s.classList.toggle("on",i<setup.pin.length));if(setup.pin.length===4){S.cfg.pin=setup.pin;salvar();toast("Senha criada ✓");setTimeout(telaInicio,300)}};return}
+  formJogador(m,true)}
+function formJogador(m,primeiro){m.innerHTML=`<div style="padding:calc(16px + env(safe-area-inset-top)) 16px 0"><h2>${primeiro?"Agora, o jogador":"Novo jogador"}</h2></div>
+  <div class="card"><label for="j-nome">Nome da criança</label><input id="j-nome" maxlength="16" placeholder="Ex.: Lucas">
+  <label>Escolha o mascote</label><div class="pets" id="j-pets">${Object.entries(PETS).map(([k,v])=>`<button data-p="${k}" class="${k===setup.pet?"on":""}">${v}</button>`).join("")}</div>
+  <label for="j-pet">Nome do mascote</label><input id="j-pet" maxlength="14" placeholder="Ex.: Faísca">
+  <button class="btn" id="j-ok" style="width:100%;margin-top:16px">Chocar o ovo! 🥚</button>${primeiro?"":`<button class="btn cinza" id="j-cancel" style="width:100%;margin-top:10px">Cancelar</button>`}</div>`;
+  $("#j-pets").onclick=e=>{const b=e.target.closest("[data-p]");if(!b)return;setup.pet=b.dataset.p;$$("#j-pets button").forEach(x=>x.classList.toggle("on",x===b))};
+  if(!primeiro)$("#j-cancel").onclick=()=>{tela="pais";sub="jog";render()};
+  $("#j-ok").onclick=()=>{const n=$("#j-nome").value.trim(),pn=$("#j-pet").value.trim();if(!n||!pn){toast("Preencha os dois nomes");return}
+    const p={id:"p"+uid(),nome:n,pet:setup.pet,petNome:pn,xp:0,moedas:0,totalMoedas:0,fichas:2,energia:80,feliz:80,itens:[],usa:{cab:null,ros:null,lado:null},cen:"campo",cens:["campo"],streak:0,melhorStreak:0,ultimoCompleto:null,bonusDia:null,badges:[],rec:{alvo:0,mem:0,seq:0},jogos:0,focos:0,dia:null};
+    S.players.push(p);S.cur=p.id;salvar();ac();tada();
+    if(primeiro&&!S.missions.length){modal(`<div style="font-size:56px">🗺️</div><h3>Usar missões sugeridas?</h3><p class="mut">Escovar os dentes, arrumar a mochila, lição de casa, banho, leitura e mais. Você pode editar depois na área dos pais.</p>`,
+      [{t:"Agora não",c:"cinza",f:()=>irTela("missoes")},{t:"Usar",f:()=>{SUGERIDAS.forEach(([per,em,nome,moedas])=>S.missions.push({id:"m"+uid(),pid:"all",per,em,nome,moedas,dias:null}));salvar();irTela("missoes")}}])}
+    else irTela("missoes")}}
+
+/* ================= MISSÕES ================= */
+function telaMissoes(p){const ms=missoesHoje(p),d=S.done[dk(p)]||{},ok=ms.filter(m=>d[m.id]==="ok").length;
+  let h=`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h3>Missões de hoje</h3><b>${ok}/${ms.length}</b></div><div class="prog" style="margin-top:8px"><div style="width:${ms.length?100*ok/ms.length:0}%"></div></div>
+    <div class="mut sm" style="margin-top:6px">${p.streak?`🔥 ${p.streak} dia${p.streak>1?"s":""} seguidos · `:""}Complete todas e ganhe bônus!</div></div>`;
+  if(!ms.length)h+=`<div class="card" style="text-align:center"><div style="font-size:48px">🗺️</div><p class="mut">Nenhuma missão para hoje. Peça a um adulto para criar na área dos pais (⚙️ na aba Loja).</p></div>`;
+  ["manha","tarde","noite"].forEach(per=>{const g=ms.filter(m=>m.per===per);if(!g.length)return;h+=`<div class="per">${PER[per]}</div>`+g.map(m=>{const st=d[m.id];
+    return `<div class="mis ${st||""}" data-m="${esc(m.id)}"><span class="em">${esc(m.em)}</span><span class="tx">${esc(m.nome)}${m.foto?" 📷":""}</span><span class="pr">${st==="ok"?"✓ feito":st==="pend"?"⏳":"+"+m.moedas+" 🪙"}</span></div>`}).join("")});
+  h+=`<div class="per">⏱️ Missão Foco</div><div class="mis" id="ir-foco"><span class="em">🧠</span><span class="tx">Foco total na lição<div class="mut sm">10, 15 ou 20 minutos sem distração</div></span><span class="pr">+🪙 +🎟️</span></div><div style="height:12px"></div>`;
+  $("#main").innerHTML=h;
+  $("#main").onclick=e=>{if(e.target.closest("#ir-foco")){tela="foco";render();return}const c=e.target.closest("[data-m]");if(!c)return;const m=S.missions.find(x=>x.id===c.dataset.m),st=(S.done[dk(p)]||{})[m.id];ac();
+    if(!st){if(m.foto)modal(`<div style="font-size:56px">📷</div><p>Tire uma <b>foto</b> para provar a missão:<br><b>${esc(m.nome)}</b></p>`,[{t:"Agora não",c:"cinza"},{t:"Abrir câmera",f:()=>pedirFoto(p,m)}]);else concluir(p,m)}else if(st==="pend")toast("Esperando o adulto ⏳");
+    else modal(`<p>Desmarcar <b>${esc(m.nome)}</b>?</p><p class="mut sm">As ${m.moedas} moedas e a ficha voltam.</p>`,[{t:"Não",c:"cinza"},{t:"Desmarcar",f:()=>{delete S.done[dk(p)][m.id];p.moedas-=m.moedas;p.xp=Math.max(0,p.xp-m.moedas);p.totalMoedas-=m.moedas;p.fichas=Math.max(0,p.fichas-1);salvar();render()}}])}}
+
+/* ================= FOCO ================= */
+let foco={min:15,fim:null,rest:900,t:null},wake=null;
+async function telaAcesa(on){try{if(on&&"wakeLock" in navigator)wake=await navigator.wakeLock.request("screen");else if(!on&&wake){await wake.release();wake=null}}catch(e){}}
+function telaFoco(p){const r=foco.fim?Math.max(0,Math.round((foco.fim-Date.now())/1000)):foco.rest;
+  $("#main").innerHTML=`<div class="card" style="text-align:center"><h3>🧠 Missão Foco</h3><p class="mut">Escolha o tempo, deixe tudo pronto e não pare até o alarme!</p>
+    <div class="chips" style="justify-content:center" id="f-min">${[10,15,20].map(m=>`<button data-m="${m}" class="${m===foco.min?"on":""}">${m} min</button>`).join("")}</div>
+    <div class="timer" id="f-t">${pad2(Math.floor(r/60))}:${pad2(r%60)}</div><div class="prog"><div id="f-bar" style="width:${100*(1-r/(foco.min*60))}%"></div></div>
+    <p class="mut sm">Prêmio: <b>+${foco.min/5*3} 🪙 e +1 🎟️</b></p>
+    <div style="display:flex;gap:8px"><button class="btn rx" id="f-go" style="flex:2">${foco.fim?"Pausar":"Começar"}</button><button class="btn cinza" id="f-sair" style="flex:1">Voltar</button></div></div>
+    <div class="card mut sm">Dica: mesa limpa, só o material da lição, celular e TV longe. Se lembrar de algo, anote num papel e volte!</div>`;
+  $("#f-min").onclick=e=>{const b=e.target.closest("[data-m]");if(!b||foco.fim)return;foco.min=+b.dataset.m;foco.rest=foco.min*60;telaFoco(p)};
+  $("#f-sair").onclick=()=>{if(foco.fim){modal("<p>Sair agora pausa o foco. Tem certeza?</p>",[{t:"Continuar focando",c:"cinza"},{t:"Sair",f:()=>{pausa();irTela("missoes")}}]);return}irTela("missoes")};
+  $("#f-go").onclick=()=>{ac();if(foco.fim){pausa();telaFoco(p);return}foco.fim=Date.now()+foco.rest*1000;telaAcesa(true);
+    clearInterval(foco.t);foco.t=setInterval(()=>{const r=Math.max(0,Math.round((foco.fim-Date.now())/1000));const t=$("#f-t");if(t){t.textContent=pad2(Math.floor(r/60))+":"+pad2(r%60);$("#f-bar").style.width=100*(1-r/(foco.min*60))+"%"}
+      if(r<=0){clearInterval(foco.t);foco.fim=null;foco.rest=foco.min*60;telaAcesa(false);const q=P();q.focos++;ganha(q,foco.min/5*3,"🧠 Missão Foco "+foco.min+" min",1);salvar();confete(40);tada();try{navigator.vibrate&&navigator.vibrate([300,100,300])}catch(e){}
+        modal(`<div style="font-size:64px">🧠</div><h2>Foco completo!</h2><p class="mut">+${foco.min/5*3} 🪙 e +1 🎟️</p>`,[{t:"Uhuu!",f:()=>irTela("missoes")}])}},500);telaFoco(p)}}
+function pausa(){foco.rest=Math.max(0,Math.round((foco.fim-Date.now())/1000));foco.fim=null;clearInterval(foco.t);telaAcesa(false)}
+
+/* ================= MASCOTE ================= */
+function desenhaPet(p,tam){const l=nivel(p.xp),cen=CEN.find(c=>c.id===p.cen)||CEN[0];
+  if(l===0)return{bg:cen.bg,html:`<div class="pet ovo" id="pet" style="font-size:${tam*.8}px">🥚</div>`};
+  const esc2=[0,.55,.7,.8,.9,1,1.05,1.1,1.15][l],fs=tam*esc2,u=p.usa,it=id=>ITENS.find(i=>i.id===id);
+  let acc="";if(u.cab&&it(u.cab))acc+=`<span class="acc" style="font-size:${fs*.42}px;top:${-fs*.32}px;left:50%;transform:translateX(-50%) rotate(-8deg)">${it(u.cab).em}</span>`;
+  if(u.ros&&it(u.ros))acc+=`<span class="acc" style="font-size:${fs*.36}px;top:${fs*.16}px;left:50%;transform:translateX(-50%)">${it(u.ros).em}</span>`;
+  if(u.lado&&it(u.lado))acc+=`<span class="acc" style="font-size:${fs*.4}px;bottom:${-fs*.05}px;right:${-fs*.42}px">${it(u.lado).em}</span>`;
+  const aura=l>=6?'<span class="aura arco"></span>':l>=4?'<span class="aura"></span>':"";
+  const sono=p.energia<20?`<span class="acc" style="font-size:${fs*.3}px;top:${-fs*.2}px;right:${-fs*.3}px">💤</span>`:"";
+  return{bg:cen.bg,html:`<div class="pet" id="pet" style="font-size:${fs}px">${aura}<span style="position:relative">${PETS[p.pet]}</span>${acc}${sono}</div>`}}
+function telaMascote(p){const l=nivel(p.xp),d=desenhaPet(p,150);
+  const fala=l===0?"Cumpra missões para chocar o ovo!":p.energia<20?`${p.petNome} está com fome e cansado... 😴`:p.feliz<30?`${p.petNome} quer brincar com você!`:p.energia>70&&p.feliz>70?`${p.petNome} está super feliz! 🤩`:`Oi, ${p.nome}!`;
+  $("#main").innerHTML=`<div class="palco" style="background:${d.bg}" id="palco">${d.html}</div>
+    <div style="text-align:center;margin-top:-4px"><h2>${esc(p.petNome)}</h2><div class="mut">${ESTAGIO[l]} · nível ${l+1}</div><p style="margin:6px 16px;font-weight:700">${esc(fala)}</p></div>
+    <div class="card"><div class="stat"><b>⚡ Energia</b><div class="prog"><div style="width:${p.energia}%;background:linear-gradient(90deg,#ffc93c,#ff8a3d)"></div></div></div>
+      <div class="stat"><b>💜 Alegria</b><div class="prog"><div style="width:${p.feliz}%;background:linear-gradient(90deg,#ff4d6d,#ff9bb0)"></div></div></div>
+      <div class="mut sm">Toque no mascote para fazer carinho. Missões deixam ele mais alegre; comida dá energia.</div>
+      <div class="grid2" style="grid-template-columns:repeat(3,1fr);margin-top:10px">${COMIDA.map(c=>`<button class="item ${p.moedas<c.p?"caro":""}" data-food="${c.id}"><span class="em">${c.em}</span><b>${c.n}</b><span class="mut sm">${c.p} 🪙</span></button>`).join("")}</div></div>
+    <div class="card"><h3>🏅 Conquistas</h3><div class="mut sm" style="margin:4px 0 10px">Recorde de sequência: ${p.melhorStreak} dia${p.melhorStreak===1?"":"s"}</div><div class="badges">${BADGES.map(b=>`<div class="${p.badges.includes(b.id)?"":"off"}"><span>${b.em}</span>${esc(b.n)}</div>`).join("")}</div></div>
+    <div class="card"><h3>🎨 Visual</h3><div class="mut sm">Itens comprados na loja. Toque para vestir ou tirar.</div><div class="grid2" style="grid-template-columns:repeat(4,1fr);margin-top:8px" id="vestir">${
+      p.itens.length||p.cens.length>1?[...p.itens.map(id=>{const i=ITENS.find(x=>x.id===id);return `<button class="item ${p.usa[i.slot]===id?"usando":""}" data-vest="${id}"><span class="em" style="font-size:30px">${i.em}</span></button>`}),
+      ...p.cens.map(id=>{const c=CEN.find(x=>x.id===id);return `<button class="item ${p.cen===id?"usando":""}" data-cen="${id}" style="background:${c.bg};min-height:62px"><b style="background:#fff9;border-radius:8px;font-size:11px">${c.n}</b></button>`})].join(""):'<span class="mut sm">Nada ainda.</span>'}</div></div>`;
+  $("#pet").onclick=e=>{ac();const pt=$("#pet");pt.classList.remove("pula");void pt.offsetWidth;pt.classList.add("pula");som(700+Math.random()*300,.1,"triangle");
+    const c=document.createElement("span");c.className="coracao";c.textContent="💜";const r=$("#palco").getBoundingClientRect();c.style.left=(e.clientX-r.left-14)+"px";c.style.top=(e.clientY-r.top-20)+"px";$("#palco").appendChild(c);setTimeout(()=>c.remove(),1000);
+    if(nivel(p.xp)>0&&p.carinhos<15){p.carinhos++;p.feliz=Math.min(100,p.feliz+3);salvar();const b=$$(".stat .prog div")[1];if(b)b.style.width=p.feliz+"%"}};
+  $("#main").onclick=e=>{const f=e.target.closest("[data-food]"),v=e.target.closest("[data-vest]"),c=e.target.closest("[data-cen]");
+    if(f){const fd=COMIDA.find(x=>x.id===f.dataset.food);if(nivel(p.xp)===0){toast("O ovo ainda não come 🥚");return}if(p.energia>=100){toast(p.petNome+" está cheio!");return}if(p.moedas<fd.p){erro();toast("Faltam "+(fd.p-p.moedas)+" moedas");return}
+      p.moedas-=fd.p;p.energia=Math.min(100,p.energia+fd.e);p.feliz=Math.min(100,p.feliz+4);S.hist.unshift({pid:p.id,t:Date.now(),txt:"Comida: "+fd.n,m:-fd.p});salvar();som(880,.1);som(990,.12,"sine",.18,.1);toast("Nham! "+fd.em);render()}
+    if(v){const i=ITENS.find(x=>x.id===v.dataset.vest);p.usa[i.slot]=p.usa[i.slot]===i.id?null:i.id;salvar();som(660);render()}
+    if(c){p.cen=c.dataset.cen;salvar();som(660);render()}}}
+
+/* ================= LOJA ================= */
+let lojaAba="itens";
+function telaLoja(p){const ab=lojaAba,rw=S.rewards.filter(r=>r.pid==="all"||r.pid===p.id),meus=S.pedidos.filter(x=>x.pid===p.id&&x.st==="pend");
+  let h=`<div class="tabs" id="l-abas">${[["itens","🎩 Itens"],["cen","🏞️ Cenários"],["real","🎁 Prêmios"]].map(([k,n])=>`<button data-a="${k}" class="${ab===k?"on":""}">${n}</button>`).join("")}</div>`;
+  if(ab==="itens")h+=`<div class="grid2" style="margin:0 12px">${ITENS.map(i=>{const tem=p.itens.includes(i.id);return `<button class="item ${!tem&&p.moedas<i.p?"caro":""}" data-buy="${i.id}"><span class="em">${i.em}</span><b>${i.n}</b><span class="mut sm">${tem?"✓ Seu":i.p+" 🪙"}</span></button>`}).join("")}</div>`;
+  if(ab==="cen")h+=`<div class="grid2" style="margin:0 12px">${CEN.map(c=>{const tem=p.cens.includes(c.id);return `<button class="item ${!tem&&p.moedas<c.p?"caro":""}" data-bcen="${c.id}"><div style="height:70px;border-radius:12px;background:${c.bg}"></div><b>${c.n}</b><span class="mut sm">${tem?"✓ Seu":c.p+" 🪙"}</span></button>`}).join("")}</div>`;
+  if(ab==="real")h+=`<div class="card"><h3>🎁 Prêmios de verdade</h3><p class="mut sm">Combinados com seus pais. Ao trocar, eles recebem o pedido.</p>${rw.length?rw.map(r=>`<div class="row"><span style="font-size:30px">${esc(r.em||"🎁")}</span><div class="grow"><b>${esc(r.nome)}</b><div class="mut sm">${r.custo} 🪙</div></div><button class="btn mini ${p.moedas<r.custo?"cinza":""}" data-real="${esc(r.id)}">${p.moedas<r.custo?"Faltam "+(r.custo-p.moedas):"Trocar"}</button></div>`).join(""):'<p class="mut">Nenhum prêmio cadastrado ainda.</p>'}
+    ${meus.length?`<h3 style="margin-top:12px">⏳ Esperando entrega</h3>${meus.map(x=>`<div class="row"><span>🎁</span><span class="grow">${esc(x.nome)}</span></div>`).join("")}`:""}</div>`;
+  h+=`<div style="text-align:center;margin:18px"><button class="btn cinza mini" id="ir-pais">⚙️ Área dos pais</button></div>`;
+  $("#main").innerHTML=h;
+  $("#ir-pais").onclick=()=>pedirPin(()=>{tela="pais";sub="mis";render()});
+  $("#main").onclick=e=>{const a=e.target.closest("[data-a]");if(a){lojaAba=a.dataset.a;render();return}
+    const b=e.target.closest("[data-buy]"),c=e.target.closest("[data-bcen]"),r=e.target.closest("[data-real]");ac();
+    if(b){const i=ITENS.find(x=>x.id===b.dataset.buy);if(p.itens.includes(i.id)){p.usa[i.slot]=i.id;salvar();toast("Vestido! Veja na aba Mascote");return}if(p.moedas<i.p){erro();toast("Faltam "+(i.p-p.moedas)+" moedas");return}
+      modal(`<div style="font-size:56px">${i.em}</div><p>Comprar <b>${i.n}</b> por ${i.p} 🪙?</p>`,[{t:"Não",c:"cinza"},{t:"Comprar",f:()=>{p.moedas-=i.p;p.itens.push(i.id);p.usa[i.slot]=i.id;S.hist.unshift({pid:p.id,t:Date.now(),txt:"Loja: "+i.n,m:-i.p});salvar();tada();confete(14);render()}}])}
+    if(c){const k=CEN.find(x=>x.id===c.dataset.bcen);if(p.cens.includes(k.id)){p.cen=k.id;salvar();toast("Cenário trocado!");return}if(p.moedas<k.p){erro();toast("Faltam "+(k.p-p.moedas)+" moedas");return}
+      modal(`<div style="height:80px;border-radius:14px;background:${k.bg}"></div><p>Comprar cenário <b>${k.n}</b> por ${k.p} 🪙?</p>`,[{t:"Não",c:"cinza"},{t:"Comprar",f:()=>{p.moedas-=k.p;p.cens.push(k.id);p.cen=k.id;S.hist.unshift({pid:p.id,t:Date.now(),txt:"Cenário: "+k.n,m:-k.p});salvar();tada();confete(14);render()}}])}
+    if(r){const rw=S.rewards.find(x=>x.id===r.dataset.real);if(p.moedas<rw.custo){erro();toast("Continue juntando! 💪");return}
+      modal(`<div style="font-size:56px">${esc(rw.em||"🎁")}</div><p>Trocar <b>${esc(rw.nome)}</b> por ${rw.custo} 🪙?</p>`,[{t:"Não",c:"cinza"},{t:"Trocar",f:()=>{p.moedas-=rw.custo;S.pedidos.unshift({id:"o"+uid(),pid:p.id,rid:rw.id,nome:rw.nome,custo:rw.custo,t:Date.now(),st:"pend"});S.hist.unshift({pid:p.id,t:Date.now(),txt:"Prêmio: "+rw.nome,m:-rw.custo});salvar();confete(30);tada();modal(`<div style="font-size:56px">🎁</div><h3>Pedido enviado!</h3><p class="mut">Mostre para um adulto.</p>`,[{t:"OK"}]);render()}}])}}}
+
+/* ================= JOGOS ================= */
+const JOGOS=[{id:"alvo",em:"🎯",n:"Caça-Estrelas",d:"Toque só nas estrelas ⭐. Cuidado com as outras coisas!"},{id:"mem",em:"🃏",n:"Memória",d:"Encontre os pares com o menor número de jogadas."},{id:"seq",em:"🎵",n:"Siga a Sequência",d:"Veja as luzes e repita a ordem. Cada rodada fica maior!"}];
+function telaJogos(p){const rest=S.cfg.jogosDia-p.jogosHoje;
+  $("#main").innerHTML=`<div class="card"><h3>🎮 Fliperama</h3><p class="mut sm">Cada partida custa <b>1 🎟️</b>. Você ganha fichas cumprindo missões. Hoje ainda pode jogar <b>${Math.max(0,rest)}</b> partida${rest===1?"":"s"}.</p></div>
+    ${JOGOS.map(j=>`<div class="jogo" data-j="${j.id}"><span class="em">${j.em}</span><div class="tx"><b>${j.n}</b><div class="mut sm">${j.d}</div><div class="sm" style="font-weight:800;color:var(--rx);margin-top:2px">Recorde: ${p.rec[j.id]||0}</div></div><span class="pill">1 🎟️</span></div>`).join("")}`;
+  $("#main").onclick=e=>{const j=e.target.closest("[data-j]");if(!j)return;ac();
+    if(p.jogosHoje>=S.cfg.jogosDia){erro();modal(`<div style="font-size:56px">🌙</div><p>O fliperama fechou por hoje! Volte amanhã.</p>`,[{t:"OK"}]);return}
+    if(p.fichas<1){erro();modal(`<div style="font-size:56px">🎟️</div><p>Sem fichas! Cumpra uma missão para ganhar.</p>`,[{t:"Ver missões",f:()=>irTela("missoes")}]);return}
+    p.fichas--;p.jogosHoje++;p.jogos++;salvar();emJogo=true;$("#nav").hidden=true;$("#topo").hidden=true;({alvo:jogoAlvo,mem:jogoMem,seq:jogoSeq})[j.dataset.j](p)}}
+function fimJogo(p,id,pts,moedas){emJogo=false;limparJogo();tela="jogos";render();const novo=pts>(p.rec[id]||0)&&pts>0;if(novo){p.rec[id]=pts;ganhaBadge(p,"rec")}
+  const cap=Math.max(0,S.cfg.moedasJogoDia-p.moedasJogoHoje),m=Math.min(moedas,cap);p.moedasJogoHoje+=m;if(m>0)ganha(p,m,"🎮 "+JOGOS.find(j=>j.id===id).n);checaBadges(p);salvar();
+  if(novo){confete(40);tada()}
+  modal(`<div style="font-size:56px">${novo?"🏆":"🎮"}</div><h2>${novo?"Novo recorde!":"Fim de jogo"}</h2><p>Pontos: <b>${pts}</b></p><p class="mut">${m>0?`+${m} 🪙`:cap===0?"Limite de moedas dos jogos de hoje atingido.":"Sem moedas desta vez. Tente de novo!"}</p>`,[{t:"Voltar",f:()=>irTela("jogos")}])}
+function sairJogo(p,id,pts,m){modal("<p>Sair do jogo? A ficha já foi usada.</p>",[{t:"Continuar",c:"cinza"},{t:"Sair",f:()=>{limparJogo();fimJogo(p,id,pts,m)}}])}
+let jogoTimers=[];function limparJogo(){jogoTimers.forEach(t=>{clearTimeout(t);clearInterval(t)});jogoTimers=[]}
+
+function jogoAlvo(p){let pts=0,erros=0,t=30;const DIST=["🌙","☁️","💎","🍀","🔵","❤️","🌸","⚡"];
+  $("#main").innerHTML=`<div style="padding:calc(12px + env(safe-area-inset-top)) 0 0"><div class="hud"><span>⭐ <span id="a-p">0</span></span><span>⏱ <span id="a-t">30</span>s</span><button class="x" id="a-sair">✕</button></div><div class="arena" id="arena"></div><p class="mut sm" style="text-align:center">Toque só nas ⭐. Cada erro tira 1 ponto.</p></div>`;
+  const ar=$("#arena");$("#a-sair").onclick=()=>sairJogo(p,"alvo",pts,0);
+  const spawn=()=>{if(t<=0)return;const W=ar.clientWidth-54,H=ar.clientHeight-54,alvo=Math.random()<.42,b=document.createElement("button");b.className="alvo";b.textContent=alvo?"⭐":DIST[Math.floor(Math.random()*DIST.length)];
+    b.style.left=Math.random()*W+"px";b.style.top=Math.random()*H+"px";b.onpointerdown=ev=>{ev.preventDefault();if(b.dataset.x)return;b.dataset.x=1;if(alvo){pts++;som(880+pts*10,.08,"triangle")}else{pts=Math.max(0,pts-1);erros++;erro();ar.style.background="#ffe0e6";setTimeout(()=>ar.style.background="",150)}$("#a-p").textContent=pts;b.classList.add("some");setTimeout(()=>b.remove(),250)};
+    ar.appendChild(b);const vida=Math.max(650,1300-(30-t)*22);jogoTimers.push(setTimeout(()=>{if(!b.dataset.x){b.classList.add("some");setTimeout(()=>b.remove(),250)}},vida));jogoTimers.push(setTimeout(spawn,Math.max(380,820-(30-t)*15)))};
+  spawn();jogoTimers.push(setInterval(()=>{t--;$("#a-t").textContent=t;if(t<=0){limparJogo();fimJogo(p,"alvo",pts,Math.min(10,Math.floor(pts/3)))}},1000))}
+
+function jogoMem(p){const pool=["🐶","🐱","🦊","🐸","🐵","🦁","🐼","🐙","🦄","🐢","🦋","🍉"].sort(()=>Math.random()-.5).slice(0,8);
+  const cs=[...pool,...pool].sort(()=>Math.random()-.5);let ab=[],jog=0,pares=0,trava=false;
+  $("#main").innerHTML=`<div style="padding:calc(12px + env(safe-area-inset-top)) 0 0"><div class="hud"><span>🃏 Jogadas: <span id="m-j">0</span></span><span>Pares: <span id="m-p">0</span>/8</span><button class="x" id="m-sair">✕</button></div><div class="cartas" id="cartas">${cs.map((c,i)=>`<button class="carta" data-i="${i}">${c}</button>`).join("")}</div></div>`;
+  $("#m-sair").onclick=()=>sairJogo(p,"mem",0,0);
+  $("#cartas").onclick=e=>{const b=e.target.closest(".carta");if(!b||trava||b.classList.contains("vira"))return;b.classList.add("vira");som(600,.06);ab.push(b);
+    if(ab.length===2){jog++;$("#m-j").textContent=jog;trava=true;const[a,c]=ab;
+      if(a.textContent===c.textContent){setTimeout(()=>{a.classList.add("par");c.classList.add("par");som(880,.12,"triangle");ab=[];trava=false;pares++;$("#m-p").textContent=pares;
+        if(pares===8){const pts=Math.max(1,40-jog);setTimeout(()=>fimJogo(p,"mem",pts,jog<=12?10:jog<=16?7:jog<=22?5:3),500)}},250)}
+      else jogoTimers.push(setTimeout(()=>{a.classList.remove("vira");c.classList.remove("vira");ab=[];trava=false},800))}}}
+
+function jogoSeq(p){const COR=["#ff4d6d","#22b573","#3fa9ff","#ffc93c"],TOM=[330,392,494,587];let seq=[],pos=0,vez=false,rod=0;
+  $("#main").innerHTML=`<div style="padding:calc(12px + env(safe-area-inset-top)) 0 0"><div class="hud"><span>🎵 Rodada: <span id="s-r">1</span></span><button class="x" id="s-sair">✕</button></div><p id="s-msg" style="text-align:center;font-weight:800;font-size:20px">Observe...</p><div class="pads" id="pads">${COR.map((c,i)=>`<button class="pad" data-i="${i}" style="background:${c}"></button>`).join("")}</div></div>`;
+  $("#s-sair").onclick=()=>sairJogo(p,"seq",rod,0);const pads=$$(".pad");
+  const luz=(i,d=380)=>{pads[i].classList.add("luz");som(TOM[i],d/1000,"sine",.22);jogoTimers.push(setTimeout(()=>pads[i].classList.remove("luz"),d))};
+  const mostrar=()=>{vez=false;$("#s-msg").textContent="Observe...";seq.push(Math.floor(Math.random()*4));$("#s-r").textContent=seq.length;const v=Math.max(300,600-seq.length*25);
+    seq.forEach((s,k)=>jogoTimers.push(setTimeout(()=>luz(s,v*.75),700+k*v)));jogoTimers.push(setTimeout(()=>{vez=true;pos=0;$("#s-msg").textContent="Sua vez!"},700+seq.length*v))};
+  $("#pads").onpointerdown=e=>{const b=e.target.closest(".pad");if(!b||!vez)return;e.preventDefault();const i=+b.dataset.i;luz(i,220);
+    if(i!==seq[pos]){vez=false;erro();$("#s-msg").textContent="Ops!";limparJogo();setTimeout(()=>fimJogo(p,"seq",rod,Math.min(10,rod)),700);return}
+    pos++;if(pos===seq.length){rod=seq.length;vez=false;$("#s-msg").textContent="Boa! ✨";jogoTimers.push(setTimeout(mostrar,900))}};
+  jogoTimers.push(setTimeout(mostrar,600))}
+
+/* ================= JOGADORES ================= */
+function telaJogadores(p){$("#main").innerHTML=`<div style="padding:calc(16px + env(safe-area-inset-top)) 16px 0"><h2>Quem vai jogar?</h2></div>
+  <div class="card">${S.players.map(q=>`<div class="row" data-pl="${esc(q.id)}" style="cursor:pointer"><span style="font-size:40px">${nivel(q.xp)===0?"🥚":PETS[q.pet]}</span><div class="grow"><b>${esc(q.nome)}</b><div class="mut sm">${esc(q.petNome)} · nível ${nivel(q.xp)+1} · ${q.moedas} 🪙</div></div>${q.id===S.cur?"✓":""}</div>`).join("")}</div>
+  <div style="display:flex;gap:8px;margin:12px"><button class="btn cinza" id="pl-v" style="flex:1">Voltar</button></div>`;
+  $("#pl-v").onclick=()=>irTela("missoes");$("#main").onclick=e=>{const r=e.target.closest("[data-pl]");if(r){S.cur=r.dataset.pl;salvar();ac();som(660);irTela("missoes")}}}
+
+/* ================= ÁREA DOS PAIS ================= */
+function pedirPin(ok){let v="";const d=document.createElement("div");d.className="modal";
+  d.innerHTML=`<div class="card"><h3>🔒 Área dos pais</h3><p class="mut sm">Digite a senha de 4 números</p><div class="pin">${"<span></span>".repeat(4)}</div><div class="teclado">${[1,2,3,4,5,6,7,8,9,"✕",0,"⌫"].map(k=>`<button data-k="${k}">${k}</button>`).join("")}</div></div>`;
+  d.onclick=e=>{const b=e.target.closest("[data-k]");if(!b){if(e.target===d)d.remove();return}const k=b.dataset.k;if(k==="✕"){d.remove();return}if(k==="⌫")v=v.slice(0,-1);else if(v.length<4)v+=k;
+    d.querySelectorAll(".pin span").forEach((s,i)=>s.classList.toggle("on",i<v.length));
+    if(v.length===4){if(v===S.cfg.pin){d.remove();ok()}else{erro();v="";d.querySelector(".card").animate([{transform:"translateX(-8px)"},{transform:"translateX(8px)"},{transform:"none"}],{duration:250});d.querySelectorAll(".pin span").forEach(s=>s.classList.remove("on"))}}};
+  document.body.appendChild(d)}
+let fm={per:"manha",pid:"all",dias:null,foto:false,nome:"",em:"⭐",mo:"5"};
+function telaPais(){const aba=sub||"mis";const pend=[];Object.entries(S.done).forEach(([k,o])=>{const[d,pid]=k.split("|");Object.entries(o).forEach(([mid,st])=>{if(st==="pend")pend.push({k,d,pid,mid})})});
+  const ped=S.pedidos.filter(x=>x.st==="pend"),nome=id=>(S.players.find(q=>q.id===id)||{}).nome||"?";
+  let h=`<div style="padding:calc(14px + env(safe-area-inset-top)) 16px 0;display:flex;justify-content:space-between;align-items:center"><h2>⚙️ Área dos pais</h2><button class="btn mini" id="pa-sair">Sair</button></div>
+   <div class="tabs" id="pa-abas">${[["mis","Missões"],["apr","Aprovar"+(pend.length+ped.length?" ("+(pend.length+ped.length)+")":"")],["prem","Prêmios"],["jog","Jogadores"],["hist","Histórico"],["cfg","Ajustes"],["guia","Guia"]].map(([k,n])=>`<button data-a="${k}" class="${aba===k?"on":""}">${n}</button>`).join("")}</div>`;
+  if(aba==="mis"){h+=`<div class="card"><h3>Missões</h3>${["manha","tarde","noite"].map(per=>{const g=S.missions.filter(m=>m.per===per);return g.length?`<div class="per" style="margin:12px 0 0">${PER[per]}</div>`+g.map(m=>`<div class="row"><span style="font-size:26px">${esc(m.em)}</span><div class="grow"><b>${esc(m.nome)}</b><div class="mut sm">${m.moedas} 🪙 · ${m.pid==="all"?"todos":esc(nome(m.pid))} · ${m.dias?m.dias.map(i=>"DSTQQSS"[i]).join(" "):"todo dia"}${m.foto?" · 📷":""}</div></div><button class="x" data-del-m="${esc(m.id)}">✕</button></div>`).join(""):""}).join("")||'<p class="mut">Nenhuma missão.</p>'}
+    ${S.missions.length?"":`<button class="btn sec mini" id="usar-sug" style="margin-top:8px">Usar missões sugeridas</button>`}</div>
+    <div class="card"><h3>Nova missão</h3><div style="display:flex;gap:8px;margin-top:8px"><input id="nm-em" maxlength="2" value="${esc(fm.em)}" style="max-width:64px;text-align:center" aria-label="Emoji"><input id="nm-nome" maxlength="34" value="${esc(fm.nome)}" placeholder="Ex.: Arrumar a cama"></div>
+    <label>Período</label><div class="chips" id="nm-per">${Object.entries(PER).map(([k,n])=>`<button data-v="${k}" class="${fm.per===k?"on":""}">${n}</button>`).join("")}</div>
+    <label>Para quem</label><div class="chips" id="nm-pid"><button data-v="all" class="${fm.pid==="all"?"on":""}">Todos</button>${S.players.map(q=>`<button data-v="${esc(q.id)}" class="${fm.pid===q.id?"on":""}">${esc(q.nome)}</button>`).join("")}</div>
+    <label>Dias</label><div class="chips" id="nm-dias"><button data-v="todos" class="${!fm.dias?"on":""}">Todo dia</button><button data-v="uteis" class="${fm.dias&&fm.dias.join()==="1,2,3,4,5"?"on":""}">Seg a sex</button><button data-v="fds" class="${fm.dias&&fm.dias.join()==="0,6"?"on":""}">Fim de semana</button></div>
+    <label>Prova</label><div class="chips" id="nm-foto"><button data-v="0" class="${!fm.foto?"on":""}">Sem foto</button><button data-v="1" class="${fm.foto?"on":""}">📷 Exigir foto</button></div>
+    <label for="nm-moedas">Moedas</label><input id="nm-moedas" type="number" min="1" max="50" value="${esc(fm.mo)}" inputmode="numeric">
+    <button class="btn" id="nm-ok" style="width:100%;margin-top:12px">Adicionar missão</button>
+    <p class="mut sm">Use 5 moedas para tarefas simples e 10 a 15 para as mais difíceis (lição, ficar sem reclamar na hora de dormir).</p></div>`}
+  if(aba==="apr"){h+=`<div class="card"><h3>Missões para confirmar</h3>${pend.length?pend.map(x=>{const m=S.missions.find(z=>z.id===x.mid)||{em:"?",nome:"(missão removida)",moedas:0};return `<div class="row"><span style="font-size:24px">${esc(m.em)}</span><img class="th" data-foto="${esc(x.k+"|"+x.mid)}" alt="" style="display:none;width:64px;height:64px;object-fit:cover;border-radius:12px;cursor:pointer"><div class="grow"><b>${esc(nome(x.pid))}</b>: ${esc(m.nome)}<div class="mut sm">${new Date(x.d+"T12:00").toLocaleDateString("pt-BR")}</div></div><button class="btn mini" data-apr="${esc(x.k)}|${esc(x.mid)}">✓</button><button class="x" data-rej="${esc(x.k)}|${esc(x.mid)}">✕</button></div>`}).join(""):'<p class="mut">Nada pendente.</p>'}
+    <p class="mut sm">A confirmação é opcional (ative em Ajustes). Sem ela, a criança ganha as moedas na hora, o que funciona melhor para crianças menores.</p></div>
+    <div class="card"><h3>Prêmios pedidos</h3>${ped.length?ped.map(x=>`<div class="row"><span style="font-size:24px">🎁</span><div class="grow"><b>${esc(nome(x.pid))}</b>: ${esc(x.nome)}<div class="mut sm">${x.custo} 🪙 · ${new Date(x.t).toLocaleDateString("pt-BR")}</div></div><button class="btn mini" data-ent="${esc(x.id)}">Entregue</button><button class="x" data-rec="${esc(x.id)}" title="Recusar e devolver moedas">↩</button></div>`).join(""):'<p class="mut">Nenhum pedido.</p>'}
+    <p class="mut sm">Entregue o prêmio o quanto antes: a recompensa perde força quando demora.</p></div>`}
+  if(aba==="prem"){h+=`<div class="card"><h3>Prêmios de verdade</h3>${S.rewards.map(r=>`<div class="row"><span style="font-size:26px">${esc(r.em)}</span><div class="grow"><b>${esc(r.nome)}</b><div class="mut sm">${r.custo} 🪙 · ${r.pid==="all"?"todos":esc(nome(r.pid))}</div></div><button class="x" data-del-r="${esc(r.id)}">✕</button></div>`).join("")||'<p class="mut">Nenhum prêmio.</p>'}</div>
+    <div class="card"><h3>Novo prêmio</h3><div style="display:flex;gap:8px;margin-top:8px"><input id="np-em" maxlength="2" value="🎁" style="max-width:64px;text-align:center" aria-label="Emoji"><input id="np-nome" maxlength="40" placeholder="Ex.: Escolher o filme de sexta"></div>
+    <label for="np-custo">Custo em moedas</label><input id="np-custo" type="number" min="5" max="2000" value="60" inputmode="numeric">
+    <button class="btn" id="np-ok" style="width:100%;margin-top:12px">Adicionar prêmio</button>
+    <p class="mut sm">Com as missões sugeridas a criança ganha cerca de 50 a 60 moedas por dia. Tenha prêmios pequenos (30–80 moedas, alcançáveis em 1–2 dias) e alguns maiores (300+). Prefira experiências e privilégios: escolher o jantar, 30 min a mais de algo que gosta, passeio.</p></div>`}
+  if(aba==="jog"){h+=`<div class="card"><h3>Jogadores</h3>${S.players.map(q=>`<div class="row"><span style="font-size:30px">${nivel(q.xp)===0?"🥚":PETS[q.pet]}</span><div class="grow"><b>${esc(q.nome)}</b><div class="mut sm">${esc(q.petNome)} · nível ${nivel(q.xp)+1} · ${q.moedas} 🪙 · ${q.fichas} 🎟️</div></div>
+    <button class="btn mini sec" data-bonus="${esc(q.id)}">+🪙</button><button class="x" data-del-p="${esc(q.id)}">✕</button></div>`).join("")}<button class="btn" id="add-pl" style="width:100%;margin-top:10px">Adicionar jogador</button>
+    <p class="mut sm">"+🪙" dá um bônus de 5 moedas por um comportamento bom fora das missões. Diga à criança o motivo.</p></div>`}
+  if(aba==="hist"){const hs=S.hist.slice(0,80);h+=`<div class="card"><h3>Histórico</h3>${hs.length?hs.map(x=>`<div class="row" style="padding:6px 0"><b style="min-width:44px;color:${x.m>=0?"var(--vd)":"var(--vm)"}">${x.m>0?"+":""}${x.m}</b><div class="grow sm">${esc(nome(x.pid))} · ${esc(x.txt)}<div class="mut sm">${new Date(x.t).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}</div></div></div>`).join(""):'<p class="mut">Vazio.</p>'}</div>`}
+  if(aba==="cfg"){h+=`<div class="card"><h3>Ajustes</h3>
+    <div class="row"><div class="grow"><b>Confirmar missões</b><div class="mut sm">A criança marca e um adulto confirma antes das moedas.</div></div><button class="btn mini ${S.cfg.aprovar?"":"cinza"}" id="cf-apr">${S.cfg.aprovar?"Ligado":"Desligado"}</button></div>
+    <label for="cf-jogos">Partidas de jogo por dia (por criança)</label><input id="cf-jogos" type="number" min="0" max="30" value="${S.cfg.jogosDia}" inputmode="numeric">
+    <label for="cf-mj">Máximo de moedas ganhas em jogos por dia</label><input id="cf-mj" type="number" min="0" max="200" value="${S.cfg.moedasJogoDia}" inputmode="numeric">
+    <button class="btn sec" id="cf-ok" style="width:100%;margin-top:12px">Salvar ajustes</button>
+    <button class="btn cinza" id="cf-pin" style="width:100%;margin-top:10px">Trocar senha</button></div>
+    <div class="card"><h3>Backup</h3><p class="mut sm">Os dados ficam só neste aparelho. Faça backup toda semana (as fotos das missões não entram no backup e são apagadas após 7 dias). Para usar no celular do outro responsável, exporte aqui e importe lá (substitui os dados de lá).</p>
+    <div style="display:flex;gap:8px"><button class="btn" id="bk-exp" style="flex:1">Exportar</button><button class="btn sec" id="bk-imp" style="flex:1">Importar</button></div><input type="file" id="bk-file" accept="application/json,.json" hidden>
+    <button class="btn cinza mini" id="cf-zerar" style="width:100%;margin-top:14px">Apagar tudo e recomeçar</button></div>`}
+  if(aba==="guia")h+=`<div class="card"><h3>Como usar com seu filho</h3><ol class="mut" style="padding-left:20px">
+    <li><b>Sente junto no primeiro dia.</b> Deixe a criança escolher e batizar o mascote. Explique: missão cumprida = moedas e fichas.</li>
+    <li><b>Poucas missões no começo</b> (4 a 6). Acrescente depois que virar hábito.</li>
+    <li><b>Combine os prêmios de verdade juntos.</b> A criança se esforça mais pelo que ela mesma escolheu.</li>
+    <li><b>Elogie na hora</b>, com o motivo: "Que legal, você arrumou a mochila sozinho!". O elogio vale tanto quanto as moedas.</li>
+    <li><b>Nunca tire moedas como castigo.</b> O jogo é só para recompensar. O mascote nunca morre: no máximo fica com sono e fome.</li>
+    <li><b>Os jogos são prêmio, não tratamento.</b> Jogos de "treino de atenção" têm pouca evidência de melhorar o dia a dia. O que funciona é recompensar as tarefas reais, e isso é o centro do app. Por isso as partidas custam fichas e têm limite diário.</li>
+    <li><b>Missões com foto:</b> use só onde a dúvida é comum (lição, quarto). A criança tira a foto na hora e você confirma em Área dos pais → Aprovar, no mesmo aparelho. As fotos ficam só no celular e somem após 7 dias. Em alguns aparelhos é possível escolher uma foto antiga da galeria, então confirme olhando o contexto (hoje, o lugar certo).</li>
+    <li><b>Missão Foco:</b> use na lição de casa, começando com 10 minutos.</li>
+    <li><b>Seja constante.</b> Funciona melhor se as mesmas regras valem em casa e, se possível, na escola.</li>
+    <li>Este app é um apoio. Para crianças com TDAH, o treinamento de pais com um profissional é a primeira recomendação.</li></ol></div>`;
+  $("#main").innerHTML=h;
+  $$("img.th[data-foto]").forEach(async im=>{const b=await fotoGet(im.dataset.foto);if(b){im.src=URL.createObjectURL(b);im.style.display="block"}});
+  $("#pa-sair").onclick=()=>irTela("missoes");
+  $("#main").onclick=e=>{const t=e.target,cl=s=>t.closest(s);
+    if(cl("[data-a]")&&cl("#pa-abas")){sub=cl("[data-a]").dataset.a;render();return}
+    if(cl("#nm-foto [data-v], #nm-per [data-v], #nm-pid [data-v], #nm-dias [data-v]")&&$("#nm-nome")){fm.nome=$("#nm-nome").value;fm.em=$("#nm-em").value;fm.mo=$("#nm-moedas").value}
+    if(cl("#nm-foto [data-v]")){fm.foto=cl("[data-v]").dataset.v==="1";render();return}
+    if(cl("#nm-per [data-v]")){fm.per=cl("[data-v]").dataset.v;render();return}
+    if(cl("#nm-pid [data-v]")){fm.pid=cl("[data-v]").dataset.v;render();return}
+    if(cl("#nm-dias [data-v]")){const v=cl("[data-v]").dataset.v;fm.dias=v==="todos"?null:v==="uteis"?[1,2,3,4,5]:[0,6];render();return}
+    if(cl("#nm-ok")){const n=$("#nm-nome").value.trim(),mo=+$("#nm-moedas").value;if(!n||!(mo>=1)){toast("Preencha nome e moedas");return}S.missions.push({id:"m"+uid(),pid:fm.pid,per:fm.per,em:$("#nm-em").value.trim()||"⭐",nome:n,moedas:Math.min(50,mo),dias:fm.dias,foto:fm.foto});fm.nome="";fm.foto=false;fm.mo="5";salvar();toast("Missão criada");render();return}
+    if(cl("#usar-sug")){SUGERIDAS.forEach(([per,em,nome,moedas])=>S.missions.push({id:"m"+uid(),pid:"all",per,em,nome,moedas,dias:null}));salvar();render();return}
+    if(cl("[data-del-m]")){const id=cl("[data-del-m]").dataset.delM;modal("<p>Excluir esta missão?</p>",[{t:"Não",c:"cinza"},{t:"Excluir",f:()=>{S.missions=S.missions.filter(m=>m.id!==id);salvar();render()}}]);return}
+    if(cl("img.th")){const im=cl("img.th");modal(`<img src="${im.src}" style="width:100%;border-radius:14px" alt="Foto da missão">`,[{t:"Fechar",c:"cinza"}]);return}
+    if(cl("[data-apr]")){const[k1,k2,mid]=cl("[data-apr]").dataset.apr.split("|"),k=k1+"|"+k2,q=S.players.find(z=>z.id===k2),m=S.missions.find(z=>z.id===mid);if(q&&m){const c=S.cur;S.cur=q.id;delete S.done[k][mid];if(k1===hoje())concluir(q,m,true);else{S.done[k][mid]="ok";ganha(q,m.moedas,m.em+" "+m.nome,1);salvar()}S.cur=c;salvar()}render();return}
+    if(cl("[data-rej]")){const[k1,k2,mid]=cl("[data-rej]").dataset.rej.split("|");delete S.done[k1+"|"+k2][mid];fotoDel(k1+"|"+k2+"|"+mid);salvar();toast("Recusada: a criança pode tirar outra foto");render();return}
+    if(cl("[data-ent]")){const x=S.pedidos.find(z=>z.id===cl("[data-ent]").dataset.ent);x.st="ok";salvar();toast("Entregue ✓");render();return}
+    if(cl("[data-rec]")){const x=S.pedidos.find(z=>z.id===cl("[data-rec]").dataset.rec);modal("<p>Recusar o pedido e devolver as moedas?</p>",[{t:"Não",c:"cinza"},{t:"Devolver",f:()=>{x.st="rec";const q=S.players.find(z=>z.id===x.pid);if(q){q.moedas+=x.custo;S.hist.unshift({pid:q.id,t:Date.now(),txt:"Devolvido: "+x.nome,m:x.custo})}salvar();render()}}]);return}
+    if(cl("#np-ok")){const n=$("#np-nome").value.trim(),c=+$("#np-custo").value;if(!n||!(c>=1)){toast("Preencha nome e custo");return}S.rewards.push({id:"r"+uid(),pid:fm.pid,em:$("#np-em").value.trim()||"🎁",nome:n,custo:c});salvar();toast("Prêmio criado");render();return}
+    if(cl("[data-del-r]")){const id=cl("[data-del-r]").dataset.delR;S.rewards=S.rewards.filter(r=>r.id!==id);salvar();render();return}
+    if(cl("#add-pl")){formJogador($("#main"),false);return}
+    if(cl("[data-bonus]")){const q=S.players.find(z=>z.id===cl("[data-bonus]").dataset.bonus);ganha(q,5,"⭐ Bônus dos pais");salvar();toast("+5 🪙 para "+q.nome);render();return}
+    if(cl("[data-del-p]")){const q=S.players.find(z=>z.id===cl("[data-del-p]").dataset.delP);modal(`<p>Excluir <b>${esc(q.nome)}</b> e o mascote ${esc(q.petNome)}? Não dá para desfazer.</p>`,[{t:"Não",c:"cinza"},{t:"Excluir",f:()=>{S.players=S.players.filter(z=>z.id!==q.id);if(S.cur===q.id)S.cur=S.players[0]?S.players[0].id:null;salvar();render()}}]);return}
+    if(cl("#cf-apr")){S.cfg.aprovar=!S.cfg.aprovar;salvar();render();return}
+    if(cl("#cf-ok")){S.cfg.jogosDia=Math.max(0,+$("#cf-jogos").value||0);S.cfg.moedasJogoDia=Math.max(0,+$("#cf-mj").value||0);salvar();toast("Salvo");return}
+    if(cl("#cf-pin")){let v="";modal(`<h3>Nova senha</h3><input id="novo-pin" type="password" inputmode="numeric" maxlength="4" placeholder="4 números" style="text-align:center;font-size:24px;letter-spacing:8px">`,[{t:"Cancelar",c:"cinza"},{t:"Salvar",f:()=>{}}]);
+      const inp=$("#novo-pin");inp.focus();inp.closest(".card").querySelector("[data-i='1']").onclick=ev=>{ev.stopPropagation();const v=inp.value;if(!/^\d{4}$/.test(v)){toast("Use 4 números");return}S.cfg.pin=v;salvar();inp.closest(".modal")._fecha();toast("Senha trocada")};return}
+    if(cl("#bk-exp")){exportar();return}
+    if(cl("#bk-imp")){$("#bk-file").click();return}
+    if(cl("#cf-zerar")){modal("<p><b>Apagar tudo?</b> Jogadores, mascotes, missões e histórico serão perdidos.</p>",[{t:"Não",c:"cinza"},{t:"Apagar",f:()=>modal("<p>Tem certeza mesmo?</p>",[{t:"Não",c:"cinza"},{t:"Sim, apagar",f:()=>{S=novoEstado();salvar();tela="missoes";render()}}])}]);return}
+  };
+  const bf=$("#bk-file");if(bf)bf.onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;try{const o=JSON.parse(await f.text());if(!o||o.app!=="missao-mascote"||!o.estado||!o.estado.players)throw 0;
+    modal(`<p>Restaurar o backup de ${new Date(o.data).toLocaleDateString("pt-BR")} (${o.estado.players.length} jogador(es))? Os dados atuais serão substituídos.</p>`,[{t:"Não",c:"cinza"},{t:"Restaurar",f:()=>{S=o.estado;salvar();toast("Backup restaurado");render()}}])}catch(err){toast("Arquivo inválido")}}}
+async function exportar(){const nome="missao-mascote-backup-"+hoje()+".json",blob=new Blob([JSON.stringify({app:"missao-mascote",v:1,data:new Date().toISOString(),estado:S})],{type:"application/json"});
+  try{const f=new File([blob],nome,{type:"application/json"});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:"Backup Missão Mascote"});return}}catch(e){if(e&&e.name==="AbortError")return}
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=nome;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){if(foco.fim)telaAcesa(true);if(!emJogo)render()}});
+if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+fotoLimpa();render();
+</script>
+</body>
+</html>

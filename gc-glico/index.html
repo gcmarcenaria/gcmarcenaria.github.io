@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f6e7a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="GC GLICO">
+<title>GC GLICO</title>
+<style>
+/* Plano: app de celular em abas (Hoje, Registrar, Histórico, Remédios). Neutro claro/escuro, acento azul-petróleo, faixas de cor por zona glicêmica. */
+:root{--bg:#f4f6f7;--card:#fff;--tx:#17202a;--mut:#5f6b76;--ln:#dde3e8;--ac:#0f6e7a;--ac2:#e3f1f2;--lo:#c0392b;--ok:#1e8449;--hi:#b9770e;--r:14px}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1418;--card:#182027;--tx:#e8edf1;--mut:#97a3ad;--ln:#2a343d;--ac:#4fb3bf;--ac2:#163238;--lo:#ef6b5e;--ok:#52be80;--hi:#f0b04f}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:84px}
+h1,h2,h3{margin:0;line-height:1.2}button,input,select,textarea{font:inherit;color:inherit}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:var(--r);padding:16px;margin:12px}.mut{color:var(--mut);font-size:14px}
+.btn{border:0;border-radius:10px;padding:12px 16px;background:var(--ac);color:#fff;font-weight:600;cursor:pointer}.btn.sec{background:var(--ac2);color:var(--ac)}.btn.del{background:transparent;color:var(--lo);padding:6px 8px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="aviso-mudou" style="position:sticky;top:0;z-index:99999;background:#f5a623;color:#111;padding:10px 14px;font:600 14px/1.35 system-ui,sans-serif">O GC Glico mudou de endereço. Antes de trocar: entre com sua conta Google aqui (os dados vão para a nuvem) ou use <b>Exportar backup</b>. Depois abra o endereço novo e entre com a mesma conta (ou use <b>Importar backup</b>). <a href="https://gc-tecno.github.io/gc-glico/" style="color:#111;text-decoration:underline">Abrir o endereço novo</a></div>
+
+<style>
+header{padding:calc(18px + env(safe-area-inset-top)) 16px 4px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+#status{font-size:12px;color:var(--mut);text-align:right}
+</style>
+<header>
+  <div><h1 style="font-size:22px">GC GLICO</h1><div class="mut" id="hoje-data"></div></div>
+  <div id="status" style="display:flex;align-items:center;gap:6px;justify-content:flex-end;flex-wrap:wrap"><span id="st-txt">Salvo neste aparelho</span><button type="button" class="btn sec" id="st-login" hidden style="padding:6px 12px;font-size:13px">Entrar com Google</button></div>
+</header>
+
+<style>
+.view{display:none}.view.on{display:block}
+.big{font-size:44px;font-weight:700;letter-spacing:-1px}.zona{display:inline-block;padding:2px 10px;border-radius:99px;font-size:13px;font-weight:600}
+.z-lo{background:color-mix(in srgb,var(--lo) 15%,transparent);color:var(--lo)}.z-ok{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}.z-hi{background:color-mix(in srgb,var(--hi) 18%,transparent);color:var(--hi)}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}.grid3 b{display:block;font-size:22px}
+.row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--ln)}.row:last-child{border-bottom:0}.row .grow{flex:1;min-width:0}
+.chk{width:26px;height:26px;border-radius:8px;border:2px solid var(--ln);display:grid;place-items:center;cursor:pointer;background:none;flex:none}.chk.on{background:var(--ok);border-color:var(--ok);color:#fff}
+.alerta{border-left:4px solid var(--lo)}
+</style>
+<section class="view on" id="v-hoje">
+  <div class="card" id="ultima">
+    <div class="mut">Última glicemia</div>
+    <div id="ult-valor" class="big">—</div>
+    <div id="ult-info" class="mut">Nenhuma medição registrada ainda.</div>
+  </div>
+  <div class="card alerta" id="hipo-aviso" hidden>
+    <b>Glicemia abaixo de 70 mg/dL registrada hoje.</b>
+    <div class="mut">Siga a orientação do seu médico para hipoglicemia e meça de novo em 15 minutos.</div>
+  </div>
+  <div class="card">
+    <h3 style="font-size:16px;margin-bottom:10px">Hoje</h3>
+    <div class="grid3">
+      <div><b id="h-n">0</b><span class="mut">medições</span></div>
+      <div><b id="h-media">—</b><span class="mut">média</span></div>
+      <div><b id="h-alvo">—</b><span class="mut">no alvo</span></div>
+    </div>
+  </div>
+  <div class="card">
+    <h3 style="font-size:16px">Remédios de hoje</h3>
+    <div class="mut" style="margin-bottom:6px">Toque para marcar como tomado agora.</div>
+    <div id="hoje-meds"><div class="mut">Cadastre seus remédios na aba Remédios.</div></div>
+  </div>
+  <div style="display:flex;gap:8px;margin:12px">
+    <button class="btn" style="flex:1" data-go="registrar" data-tipo="g">+ Glicemia</button>
+    <button class="btn sec" style="flex:1" data-go="registrar" data-tipo="d">+ Dose</button>
+  </div>
+</section>
+
+<style>
+label{display:block;font-size:14px;color:var(--mut);margin:12px 0 4px}
+input,select,textarea{width:100%;padding:12px;border:1px solid var(--ln);border-radius:10px;background:var(--bg)}
+.seg{display:flex;background:var(--bg);border:1px solid var(--ln);border-radius:10px;padding:3px;gap:3px}.seg button{flex:1;border:0;background:none;padding:9px;border-radius:8px;cursor:pointer;color:var(--mut);font-weight:600}.seg button.on{background:var(--card);color:var(--ac);box-shadow:0 1px 3px #0002}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{border:1px solid var(--ln);background:var(--bg);border-radius:99px;padding:7px 12px;cursor:pointer;font-size:14px}.chips button.on{border-color:var(--ac);background:var(--ac2);color:var(--ac);font-weight:600}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}#toast.on{opacity:1}
+</style>
+<section class="view" id="v-registrar">
+  <div class="card">
+    <div class="seg" id="tipo-seg"><button data-t="g" class="on">Glicemia</button><button data-t="d">Dose de remédio</button></div>
+    <form id="f-g">
+      <label for="g-valor">Valor (mg/dL)</label>
+      <input id="g-valor" type="number" inputmode="numeric" min="20" max="600" required placeholder="Ex.: 112">
+      <label>Momento</label>
+      <div class="chips" id="g-mom"></div>
+      <div class="two">
+        <div><label for="g-data">Data</label><input id="g-data" type="date" required></div>
+        <div><label for="g-hora">Hora</label><input id="g-hora" type="time" required></div>
+      </div>
+      <label for="g-nota">Observação (opcional)</label>
+      <input id="g-nota" maxlength="200" placeholder="Ex.: após caminhada, comi doce…">
+      <button class="btn" style="width:100%;margin-top:16px">Salvar glicemia</button>
+    </form>
+    <form id="f-d" hidden>
+      <label for="d-med">Remédio</label>
+      <select id="d-med" required></select>
+      <div class="two">
+        <div><label for="d-q">Dose</label><input id="d-q" type="number" step="any" inputmode="decimal" required></div>
+        <div><label for="d-u">Unidade</label><input id="d-u" required placeholder="UI, mg, comp."></div>
+      </div>
+      <div class="two">
+        <div><label for="d-data">Data</label><input id="d-data" type="date" required></div>
+        <div><label for="d-hora">Hora</label><input id="d-hora" type="time" required></div>
+      </div>
+      <label for="d-nota">Observação (opcional)</label>
+      <input id="d-nota" maxlength="200">
+      <button class="btn" style="width:100%;margin-top:16px">Salvar dose</button>
+      <p class="mut">O app registra a dose que você tomou. Ele não calcula nem sugere doses: siga a prescrição do seu médico.</p>
+    </form>
+  </div>
+</section>
+
+<style>
+#grafico svg{width:100%;height:auto;display:block}.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.stats div{background:var(--bg);border-radius:10px;padding:10px}.stats b{display:block;font-size:20px}
+.dia{font-weight:700;font-size:14px;color:var(--mut);margin:14px 0 2px;text-transform:capitalize}
+.val{font-weight:700;min-width:58px}
+.barra{display:flex;align-items:center;gap:10px;margin-top:10px}.barra>span{width:58px;color:var(--mut);font-weight:600;font-size:14px;text-align:right}
+.trilho{flex:1;position:relative;height:38px;background:var(--bg);border-radius:10px;overflow:hidden}.trilho div{position:absolute;inset:0 auto 0 0;width:0;border-radius:10px;transition:width .3s}.trilho span{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-weight:700}
+</style>
+<section class="view" id="v-historico">
+  <div class="card">
+    <div class="seg" id="per-seg"><button data-p="1">1 dia</button><button data-p="7" class="on">7</button><button data-p="15">15</button><button data-p="30">30</button><button data-p="90">90</button></div>
+  </div>
+  <div class="card">
+    <div class="stats">
+      <div style="text-align:center"><span class="mut">Média e variação</span><b id="s-media">—</b></div>
+      <div style="text-align:center"><span class="mut">HbA1c estimada</span><b id="s-gmi">—</b></div>
+    </div>
+    <div style="margin-top:16px"><b>Glicemias no alvo</b> <span class="mut" id="s-n"></span></div>
+    <div class="barra"><div class="trilho"><div id="b-hi" style="background:var(--hi)"></div><span id="t-hi">—</span></div><span>Acima</span></div>
+    <div class="barra"><div class="trilho"><div id="b-ok" style="background:var(--ok)"></div><span id="t-ok">—</span></div><span>Dentro</span></div>
+    <div class="barra"><div class="trilho"><div id="b-lo" style="background:var(--lo)"></div><span id="t-lo">—</span></div><span>Abaixo</span></div>
+    <div class="mut" style="margin-top:8px">Mín / Máx: <b id="s-minmax">—</b></div>
+    <p class="mut" style="font-size:12px;margin-bottom:0">A variação é o desvio padrão das medições. A HbA1c estimada usa a fórmula ADAG, (média + 46,7) ÷ 28,7, a mesma dos apps comuns. É só uma estimativa: não substitui o exame de laboratório e fica pouco confiável com poucas medições ou com medições só em jejum.</p>
+  </div>
+  <div class="card">
+    <b>Sua evolução</b>
+    <div id="grafico" style="margin-top:8px"></div>
+    <div class="mut" style="font-size:12px">Faixa verde: seu alvo (<span id="lbl-alvo">70–180</span> mg/dL).</div>
+  </div>
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center"><h3 style="font-size:16px">Registros</h3><button class="btn sec" id="copiar" style="padding:8px 12px;font-size:14px">Copiar relatório</button></div>
+    <div id="lista"></div>
+  </div>
+</section>
+
+<section class="view" id="v-peso">
+  <div class="card">
+    <div class="mut">Peso atual</div>
+    <div class="big" id="p-atual">—</div>
+    <div class="mut" id="p-info">Nenhuma pesagem registrada ainda.</div>
+  </div>
+  <div class="card">
+    <h3 style="font-size:16px">Registrar peso</h3>
+    <form id="f-p">
+      <div class="two">
+        <div><label for="p-valor">Peso (kg)</label><input id="p-valor" type="number" step="0.1" inputmode="decimal" min="20" max="350" required placeholder="Ex.: 92,4"></div>
+        <div><label for="p-data">Data</label><input id="p-data" type="date" required></div>
+      </div>
+      <button class="btn" style="width:100%;margin-top:16px">Salvar peso</button>
+    </form>
+  </div>
+  <div class="card">
+    <div class="seg" id="pper-seg"><button data-p="30">30 dias</button><button data-p="90" class="on">90</button><button data-p="180">180</button><button data-p="365">1 ano</button></div>
+    <div class="stats" style="margin-top:12px">
+      <div><span class="mut">Variação no período</span><b id="p-var">—</b></div>
+      <div><span class="mut">IMC</span><b id="p-imc">—</b></div>
+    </div>
+    <div id="p-grafico" style="margin-top:12px"></div>
+  </div>
+  <div class="card">
+    <h3 style="font-size:16px">Pesagens</h3>
+    <div id="p-lista"></div>
+  </div>
+</section>
+
+<section class="view" id="v-remedios">
+  <div class="card">
+    <h3 style="font-size:16px">Meus remédios</h3>
+    <div id="meds-lista"><div class="mut">Nenhum remédio cadastrado.</div></div>
+  </div>
+  <div class="card">
+    <h3 style="font-size:16px" id="m-titulo">Adicionar remédio</h3>
+    <form id="f-m">
+      <label for="m-nome">Nome</label><input id="m-nome" required maxlength="60" placeholder="Ex.: Insulina basal">
+      <div class="two">
+        <div><label for="m-q">Dose habitual</label><input id="m-q" type="number" step="any" inputmode="decimal" required></div>
+        <div><label for="m-u">Unidade</label><input id="m-u" required placeholder="UI, mg, comp."></div>
+      </div>
+      <label for="m-h">Horários (separe por vírgula)</label><input id="m-h" placeholder="Ex.: 08:00, 20:00">
+      <label for="m-obs">Observação</label><input id="m-obs" maxlength="120" placeholder="Ex.: em jejum, semanal às segundas">
+      <div style="display:flex;gap:8px;margin-top:16px"><button class="btn" style="flex:1">Salvar remédio</button><button type="button" class="btn sec" id="m-cancel" hidden>Cancelar</button></div>
+    </form>
+  </div>
+  <div class="card">
+    <h3 style="font-size:16px">Meu alvo de glicemia</h3>
+    <div class="two">
+      <div><label for="c-min">Mínimo (mg/dL)</label><input id="c-min" type="number" inputmode="numeric"></div>
+      <div><label for="c-max">Máximo (mg/dL)</label><input id="c-max" type="number" inputmode="numeric"></div>
+    </div>
+    <label for="c-alt">Altura (m), para calcular o IMC</label><input id="c-alt" type="number" step="0.01" inputmode="decimal" placeholder="Ex.: 1,78">
+    <button class="btn sec" id="c-salvar" style="width:100%;margin-top:12px">Salvar ajustes</button>
+    <p class="mut" style="font-size:12px;margin-bottom:0">Padrão 70–180 mg/dL. Ajuste para o alvo que seu médico definiu.</p>
+  </div>
+  <div class="card" id="conta-card">
+    <h3 style="font-size:16px">Conta e nuvem</h3>
+    <p class="mut" id="conta-txt">Entre com sua conta Google para guardar os dados na nuvem. Ao instalar o app em outro celular e entrar com a mesma conta, os registros voltam sozinhos.</p>
+    <div style="display:flex;gap:8px"><button type="button" class="btn" id="conta-in" style="flex:1">Entrar com Google</button><button type="button" class="btn sec" id="conta-out" style="flex:1" hidden>Sair</button></div>
+    <p class="mut" style="font-size:12px;margin-bottom:0">Os dados ficam na sua conta, no Firebase (Google), em servidor de São Paulo. Só o e-mail autorizado consegue ler e gravar.</p>
+  </div>
+  <div class="card">
+    <h3 style="font-size:16px">Backup dos dados</h3>
+    <p class="mut">Mesmo com a nuvem, guarde um backup em arquivo de vez em quando (Drive, e-mail ou WhatsApp). Ele também serve para trocar de celular sem conta.</p>
+    <div style="display:flex;gap:8px"><button class="btn" id="bk-exp" style="flex:1">Exportar backup</button><button class="btn sec" id="bk-imp" style="flex:1">Importar backup</button></div>
+    <input type="file" id="bk-file" accept="application/json,.json" hidden>
+  </div>
+</section>
+
+<style>
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--ln);display:flex;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;border:0;background:none;padding:8px 0;font-size:12px;color:var(--mut);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button svg{width:22px;height:22px}nav button.on{color:var(--ac);font-weight:700}
+</style>
+<nav id="nav">
+  <button data-go="hoje" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Hoje</button>
+  <button data-go="registrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Registrar</button>
+  <button data-go="historico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19h16M6 15l4-5 4 3 4-6"/></svg>Histórico</button>
+  <button data-go="peso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 9a3 3 0 0 1 6 0M12 9l1.5-1.5"/></svg>Peso</button>
+  <button data-go="remedios"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="8" width="18" height="8" rx="4"/><path d="M12 8v8"/></svg>Remédios</button>
+</nav>
+<div id="toast"></div>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const MOMENTOS=["Jejum","Antes do almoço","2h após almoço","Antes do jantar","2h após jantar","Antes de dormir","Madrugada","Outro"];
+let items={}, cfg={min:70,max:180}, store=null, periodo=7, editMed=null, momento="Jejum";
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad=n=>String(n).padStart(2,"0");
+const dStr=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const hStr=d=>pad(d.getHours())+":"+pad(d.getMinutes());
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const zona=v=>v<70?"lo":v>cfg.max?"hi":v<cfg.min?"lo":"ok";
+const zonaTxt={lo:"Baixa",ok:"No alvo",hi:"Alta"};
+function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("on");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("on"),2200)}
+function setStatus(t){const e=$("#st-txt");if(e)e.textContent=t}
+
+/* ---------- Armazenamento local (no aparelho) ---------- */
+const KEY="diario-glicemia-v1";
+function readAll(){try{return JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){return{}}}
+function writeAll(o){try{localStorage.setItem(KEY,JSON.stringify(o));return true}catch(e){toast("Memória do aparelho cheia ou bloqueada");return false}}
+store={async set(id,o){o={...o,_u:Date.now()};const a=readAll();a[id]=o;if(!writeAll(a))throw 0;items=a;applyCfg();renderAll();cloudPush(id,o)},async del(id){const a=readAll();delete a[id];writeAll(a);items=a;applyCfg();renderAll();cloudDel(id)}};
+function initStore(){items=readAll();applyCfg();renderAll();try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+  window.addEventListener("storage",e=>{if(e.key===KEY){items=readAll();applyCfg();renderAll()}})}
+async function save(id,obj){try{await store.set(id,obj);return true}catch(e){toast("Não foi possível salvar. Tente de novo.");return false}}
+async function remove(id){try{await store.del(id)}catch(e){toast("Não foi possível excluir.")}}
+function applyCfg(){const c=items.config;if(c&&c.k==="c"){cfg={min:+c.min||70,max:+c.max||180,alt:+c.alt||0}}$("#c-min").value=cfg.min;$("#c-max").value=cfg.max;if(cfg.alt&&document.activeElement!==$("#c-alt"))$("#c-alt").value=cfg.alt;$("#lbl-alvo").textContent=cfg.min+"–"+cfg.max}
+
+const list=k=>Object.entries(items).filter(([,v])=>v&&v.k===k).map(([id,v])=>({id,...v}));
+
+/* ---------- Navegação ---------- */
+function go(v){$$(".view").forEach(e=>e.classList.toggle("on",e.id==="v-"+v));$$("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.go===v));window.scrollTo(0,0)}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(!b)return;go(b.dataset.go);if(b.dataset.tipo)setTipo(b.dataset.tipo)});
+function setTipo(t){$$("#tipo-seg button").forEach(b=>b.classList.toggle("on",b.dataset.t===t));$("#f-g").hidden=t!=="g";$("#f-d").hidden=t!=="d";resetDates();if(t==="g")setTimeout(()=>$("#g-valor").focus(),50)}
+$("#tipo-seg").addEventListener("click",e=>{const b=e.target.closest("button");if(b)setTipo(b.dataset.t)});
+function resetDates(){const n=new Date();$("#p-data").value=dStr(n);["g","d"].forEach(p=>{$("#"+p+"-data").value=dStr(n);$("#"+p+"-hora").value=hStr(n)})}
+function sugMomento(){const h=new Date().getHours();return h<4?"Madrugada":h<10?"Jejum":h<12?"Antes do almoço":h<16?"2h após almoço":h<19?"Antes do jantar":h<21?"2h após jantar":"Antes de dormir"}
+function drawMom(){$("#g-mom").innerHTML=MOMENTOS.map(m=>`<button type="button" class="${m===momento?"on":""}">${m}</button>`).join("")}
+$("#g-mom").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;momento=b.textContent;drawMom()});
+
+/* ---------- Formulários ---------- */
+$("#f-g").addEventListener("submit",async e=>{e.preventDefault();
+  const v=+$("#g-valor").value;if(!(v>=20&&v<=600)){toast("Informe um valor entre 20 e 600");return}
+  const t=new Date($("#g-data").value+"T"+$("#g-hora").value).getTime();
+  if(await save("g_"+uid(),{k:"g",v,m:momento,t,n:$("#g-nota").value.trim()})){
+    $("#g-valor").value="";$("#g-nota").value="";toast(v<70?"Salvo. Atenção: glicemia baixa.":"Glicemia salva");go("hoje")}
+});
+$("#d-med").addEventListener("change",()=>{const m=items[$("#d-med").value];if(m){$("#d-q").value=m.q;$("#d-u").value=m.u}});
+$("#f-d").addEventListener("submit",async e=>{e.preventDefault();
+  const mid=$("#d-med").value,m=items[mid];if(!m){toast("Cadastre o remédio primeiro");return}
+  const t=new Date($("#d-data").value+"T"+$("#d-hora").value).getTime();
+  if(await save("d_"+uid(),{k:"d",med:mid,nome:m.nome,q:+$("#d-q").value,u:$("#d-u").value.trim(),t,n:$("#d-nota").value.trim()})){
+    $("#d-nota").value="";toast("Dose registrada");go("hoje")}
+});
+$("#f-m").addEventListener("submit",async e=>{e.preventDefault();
+  const h=$("#m-h").value.split(",").map(s=>s.trim()).filter(s=>/^\d{1,2}:\d{2}$/.test(s)).map(s=>s.padStart(5,"0")).sort();
+  const id=editMed||"m_"+uid();
+  if(await save(id,{k:"m",nome:$("#m-nome").value.trim(),q:+$("#m-q").value,u:$("#m-u").value.trim(),h,obs:$("#m-obs").value.trim()})){
+    $("#f-m").reset();editMed=null;$("#m-titulo").textContent="Adicionar remédio";$("#m-cancel").hidden=true;toast("Remédio salvo")}
+});
+$("#m-cancel").onclick=()=>{$("#f-m").reset();editMed=null;$("#m-titulo").textContent="Adicionar remédio";$("#m-cancel").hidden=true};
+$("#c-salvar").onclick=async()=>{const mn=+$("#c-min").value,mx=+$("#c-max").value,alt=+String($("#c-alt").value).replace(",",".")||0;if(!(mn>=50&&mx>mn&&mx<=300)){toast("Alvo inválido");return}if(alt&&!(alt>1&&alt<2.5)){toast("Altura inválida (use metros, ex.: 1.78)");return}if(await save("config",{k:"c",min:mn,max:mx,alt}))toast("Ajustes salvos")};
+$("#f-p").addEventListener("submit",async e=>{e.preventDefault();
+  const v=+String($("#p-valor").value).replace(",",".");if(!(v>=20&&v<=350)){toast("Peso inválido");return}
+  const t=new Date($("#p-data").value+"T12:00").getTime();
+  if(await save("p_"+uid(),{k:"p",v,t})){$("#p-valor").value="";toast("Peso salvo")}
+});
+let pPeriodo=90;
+$("#pper-seg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;pPeriodo=+b.dataset.p;$$("#pper-seg button").forEach(x=>x.classList.toggle("on",x===b));renderPeso()});
+$("#p-lista").addEventListener("click",e=>{const b=e.target.closest("[data-x]");if(b)confirmar("Excluir esta pesagem?",()=>remove(b.dataset.x))});
+const kg=v=>v.toFixed(1).replace(".",",");
+function renderPeso(){
+  const ps=list("p").sort((a,b)=>a.t-b.t);
+  if(!ps.length){$("#p-atual").textContent="—";$("#p-info").textContent="Nenhuma pesagem registrada ainda.";$("#p-var").textContent="—";$("#p-imc").textContent="—";$("#p-grafico").innerHTML="";$("#p-lista").innerHTML='<div class="mut">Nenhuma pesagem.</div>';return}
+  const u=ps[ps.length-1];
+  $("#p-atual").innerHTML=`${kg(u.v)} <span style="font-size:18px;font-weight:500" class="mut">kg</span>`;
+  $("#p-info").textContent="Em "+new Date(u.t).toLocaleDateString("pt-BR");
+  const ini=Date.now()-pPeriodo*864e5,pp=ps.filter(p=>p.t>=ini);
+  if(pp.length>1){const d=pp[pp.length-1].v-pp[0].v;$("#p-var").textContent=(d>0?"+":"")+kg(d)+" kg"}else $("#p-var").textContent="—";
+  if(cfg.alt){const imc=u.v/(cfg.alt*cfg.alt);$("#p-imc").textContent=imc.toFixed(1).replace(".",",")}else $("#p-imc").innerHTML='<span class="mut" style="font-size:13px;font-weight:400">Informe a altura em Remédios › Ajustes</span>';
+  const W=340,H=160,L=34,R=8,T=10,B=22,end=Date.now();
+  const vs=pp.map(p=>p.v),mn=Math.floor(Math.min(...vs,u.v)-1),mx=Math.ceil(Math.max(...vs,u.v)+1);
+  const x=t=>L+(W-L-R)*(t-ini)/(end-ini),y=v=>T+(H-T-B)*(1-(v-mn)/(mx-mn||1));
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfico de peso">`;
+  [mn,(mn+mx)/2,mx].forEach(v=>{s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--ln)" stroke-dasharray="3 3"/><text x="${L-4}" y="${y(v)+4}" font-size="10" text-anchor="end" fill="var(--mut)">${Math.round(v)}</text>`});
+  [0,.5,1].forEach(f=>{const d=new Date(ini+f*(end-ini));s+=`<text x="${x(d.getTime())}" y="${H-6}" font-size="10" text-anchor="${f===0?"start":f===1?"end":"middle"}" fill="var(--mut)">${pad(d.getDate())}/${pad(d.getMonth()+1)}</text>`});
+  if(pp.length>1)s+=`<polyline fill="none" stroke="var(--ac)" stroke-width="2" points="${pp.map(p=>x(p.t)+","+y(p.v)).join(" ")}"/>`;
+  pp.forEach(p=>{s+=`<circle cx="${x(p.t)}" cy="${y(p.v)}" r="3.5" fill="var(--ac)"><title>${kg(p.v)} kg</title></circle>`});
+  if(!pp.length)s+=`<text x="${W/2}" y="${H/2}" text-anchor="middle" font-size="13" fill="var(--mut)">Sem pesagens no período</text>`;
+  $("#p-grafico").innerHTML=s+"</svg>";
+  $("#p-lista").innerHTML=[...ps].reverse().slice(0,60).map((p,i,a)=>{const ant=a[i+1],d=ant?p.v-ant.v:null;
+    return `<div class="row"><span class="mut" style="min-width:84px">${new Date(p.t).toLocaleDateString("pt-BR")}</span><b class="grow">${kg(p.v)} kg</b>${d!==null?`<span class="mut">${d>0?"+":""}${kg(d)}</span>`:""}<button class="btn del" data-x="${esc(p.id)}" aria-label="Excluir">✕</button></div>`}).join("");
+}
+
+/* ---------- Diálogo de confirmação (alert/confirm não funcionam aqui) ---------- */
+function confirmar(txt,ok){const d=document.createElement("div");d.style.cssText="position:fixed;inset:0;background:#0007;display:grid;place-items:center;z-index:9;padding:20px";
+  d.innerHTML=`<div class="card" style="max-width:340px;width:100%"><p style="margin-top:0">${esc(txt)}</p><div style="display:flex;gap:8px"><button class="btn sec" style="flex:1">Cancelar</button><button class="btn" style="flex:1;background:var(--lo)">Excluir</button></div></div>`;
+  const [c,o]=d.querySelectorAll("button");c.onclick=()=>d.remove();o.onclick=()=>{d.remove();ok()};d.onclick=e=>{if(e.target===d)d.remove()};document.body.appendChild(d)}
+
+/* ---------- Render ---------- */
+function renderAll(){renderHoje();renderMeds();renderHist();renderPeso()}
+function sameDay(t,d){return dStr(new Date(t))===dStr(d)}
+function renderHoje(){
+  const now=new Date();$("#hoje-data").textContent=now.toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"});
+  const gs=list("g").sort((a,b)=>b.t-a.t);
+  if(gs.length){const u=gs[0],z=zona(u.v);$("#ult-valor").innerHTML=`${u.v} <span style="font-size:18px;font-weight:500" class="mut">mg/dL</span>`;
+    $("#ult-info").innerHTML=`<span class="zona z-${z}">${zonaTxt[z]}</span> ${esc(u.m)} · ${new Date(u.t).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}`}
+  else{$("#ult-valor").textContent="—";$("#ult-info").textContent="Nenhuma medição registrada ainda."}
+  const hj=gs.filter(g=>sameDay(g.t,now));$("#h-n").textContent=hj.length;
+  $("#h-media").textContent=hj.length?Math.round(hj.reduce((s,g)=>s+g.v,0)/hj.length):"—";
+  $("#h-alvo").textContent=hj.length?Math.round(100*hj.filter(g=>g.v>=cfg.min&&g.v<=cfg.max).length/hj.length)+"%":"—";
+  $("#hipo-aviso").hidden=!hj.some(g=>g.v<70);
+  const meds=list("m").sort((a,b)=>a.nome.localeCompare(b.nome)), ds=list("d").filter(d=>sameDay(d.t,now));
+  const slots=[];meds.forEach(m=>{(m.h&&m.h.length?m.h:[null]).forEach(h=>slots.push({m,h}))});
+  slots.sort((a,b)=>(a.h||"99").localeCompare(b.h||"99"));
+  const usados=new Set();
+  const box=$("#hoje-meds");
+  if(!slots.length){box.innerHTML='<div class="mut">Cadastre seus remédios na aba Remédios.</div>';return}
+  box.innerHTML=slots.map((s,i)=>{const tom=ds.filter(d=>d.med===s.m.id&&!usados.has(d)).sort((a,b)=>a.t-b.t)[0];if(tom)usados.add(tom);
+    return `<div class="row"><button class="chk ${tom?"on":""}" data-i="${i}" ${tom?`data-del="${esc(tom.id)}"`:""} aria-label="Marcar ${esc(s.m.nome)}">${tom?"✓":""}</button>
+    <div class="grow"><b>${esc(s.m.nome)}</b> <span class="mut">${esc(s.m.q)} ${esc(s.m.u)}</span><div class="mut">${s.h?"Previsto "+s.h:"Sem horário fixo"}${tom?" · tomado às "+hStr(new Date(tom.t)):""}</div></div></div>`}).join("");
+  box.onclick=async e=>{const b=e.target.closest(".chk");if(!b)return;const s=slots[+b.dataset.i];
+    if(b.dataset.del){confirmar(`Desmarcar a dose de ${s.m.nome}?`,()=>remove(b.dataset.del));return}
+    if(await save("d_"+uid(),{k:"d",med:s.m.id,nome:s.m.nome,q:s.m.q,u:s.m.u,t:Date.now(),n:""}))toast(s.m.nome+" marcado")};
+}
+function renderMeds(){
+  const meds=list("m").sort((a,b)=>a.nome.localeCompare(b.nome)),sel=$("#d-med"),cur=sel.value;
+  sel.innerHTML=meds.length?meds.map(m=>`<option value="${esc(m.id)}">${esc(m.nome)}</option>`).join(""):'<option value="">Cadastre um remédio primeiro</option>';
+  if(items[cur])sel.value=cur;const m=items[sel.value];if(m&&!$("#d-q").value){$("#d-q").value=m.q;$("#d-u").value=m.u}
+  const box=$("#meds-lista");
+  box.innerHTML=meds.length?meds.map(m=>`<div class="row"><div class="grow"><b>${esc(m.nome)}</b> <span class="mut">${esc(m.q)} ${esc(m.u)}</span><div class="mut">${m.h&&m.h.length?esc(m.h.join(", ")):"Sem horário fixo"}${m.obs?" · "+esc(m.obs):""}</div></div>
+    <button class="btn sec" style="padding:6px 10px;font-size:13px" data-ed="${esc(m.id)}">Editar</button><button class="btn del" data-rm="${esc(m.id)}" aria-label="Excluir">✕</button></div>`).join(""):'<div class="mut">Nenhum remédio cadastrado.</div>';
+  box.onclick=e=>{const ed=e.target.closest("[data-ed]"),rm=e.target.closest("[data-rm]");
+    if(ed){const m=items[ed.dataset.ed];editMed=ed.dataset.ed;$("#m-nome").value=m.nome;$("#m-q").value=m.q;$("#m-u").value=m.u;$("#m-h").value=(m.h||[]).join(", ");$("#m-obs").value=m.obs||"";$("#m-titulo").textContent="Editar remédio";$("#m-cancel").hidden=false;$("#m-nome").scrollIntoView({block:"center"})}
+    if(rm){const m=items[rm.dataset.rm];confirmar(`Excluir ${m.nome} da lista? As doses já registradas continuam no histórico.`,()=>remove(rm.dataset.rm))}};
+}
+$("#per-seg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;periodo=+b.dataset.p;$$("#per-seg button").forEach(x=>x.classList.toggle("on",x===b));renderHist()});
+function inPeriod(){const ini=new Date();ini.setHours(0,0,0,0);ini.setDate(ini.getDate()-(periodo-1));return ini.getTime()}
+function renderHist(){
+  const ini=inPeriod(),gs=list("g").filter(g=>g.t>=ini).sort((a,b)=>a.t-b.t),ds=list("d").filter(d=>d.t>=ini);
+  const n=gs.length;
+  const media=n?gs.reduce((s,g)=>s+g.v,0)/n:0;
+  const dp=n>1?Math.sqrt(gs.reduce((s,g)=>s+(g.v-media)**2,0)/(n-1)):0;
+  $("#s-media").textContent=n?Math.round(media)+(n>1?" ± "+Math.round(dp):"")+" mg/dL":"—";
+  $("#s-gmi").textContent=n>=3?((media+46.7)/28.7).toFixed(2).replace(".",",")+" %":"—";
+  $("#s-n").textContent=n?"· "+n+(n===1?" medição":" medições")+" no período":"";
+  const cont={hi:gs.filter(g=>g.v>cfg.max).length,lo:gs.filter(g=>g.v<cfg.min).length};cont.ok=n-cont.hi-cont.lo;
+  ["hi","ok","lo"].forEach(z=>{const p=n?100*cont[z]/n:0;$("#b-"+z).style.width=p+"%";$("#t-"+z).textContent=n?cont[z]+" ("+p.toFixed(1).replace(".",",")+"%)":"—"});
+  $("#s-minmax").textContent=n?Math.min(...gs.map(g=>g.v))+" / "+Math.max(...gs.map(g=>g.v))+" mg/dL":"—";
+  // Gráfico
+  const W=340,H=180,L=30,R=8,T=8,B=22,end=Date.now(),span=end-ini;
+  const yMax=Math.max(250,...gs.map(g=>g.v))+10,yMin=40;
+  const x=t=>L+(W-L-R)*(t-ini)/span,y=v=>T+(H-T-B)*(1-(v-yMin)/(yMax-yMin));
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfico de glicemia"><rect x="${L}" y="${y(cfg.max)}" width="${W-L-R}" height="${y(cfg.min)-y(cfg.max)}" fill="var(--ok)" opacity=".12"/>`;
+  [70,cfg.max,yMax>300?300:null].filter(Boolean).forEach(v=>{s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--ln)" stroke-dasharray="3 3"/><text x="${L-4}" y="${y(v)+4}" font-size="10" text-anchor="end" fill="var(--mut)">${v}</text>`});
+  const passos=periodo<=7?1:periodo<=15?3:periodo<=30?7:15;
+  if(periodo===1)[0,6,12,18].forEach(h=>{const d=new Date(ini);d.setHours(h);s+=`<text x="${x(d.getTime())}" y="${H-6}" font-size="10" fill="var(--mut)">${pad(h)}h</text>`});
+  else for(let i=0;i<periodo;i+=passos){const d=new Date(ini);d.setDate(d.getDate()+i);s+=`<text x="${x(d.getTime())}" y="${H-6}" font-size="10" fill="var(--mut)">${pad(d.getDate())}/${pad(d.getMonth()+1)}</text>`}
+  if(n>1)s+=`<polyline fill="none" stroke="var(--ac)" stroke-width="1.5" opacity=".5" points="${gs.map(g=>x(g.t)+","+y(g.v)).join(" ")}"/>`;
+  gs.forEach(g=>{s+=`<circle cx="${x(g.t)}" cy="${y(g.v)}" r="${periodo>30?2.5:3.5}" fill="var(--${zona(g.v)})"><title>${g.v} mg/dL · ${esc(g.m)}</title></circle>`});
+  s+=n?"":`<text x="${W/2}" y="${H/2}" text-anchor="middle" font-size="13" fill="var(--mut)">Sem medições no período</text>`;
+  $("#grafico").innerHTML=s+"</svg>";
+  // Lista por dia
+  const todos=[...gs,...ds].sort((a,b)=>b.t-a.t);let html="",dia="";
+  todos.forEach(r=>{const dt=new Date(r.t),k=dStr(dt);if(k!==dia){dia=k;html+=`<div class="dia">${dt.toLocaleDateString("pt-BR",{weekday:"short",day:"2-digit",month:"2-digit"})}</div>`}
+    html+=r.k==="g"?`<div class="row"><span class="mut">${hStr(dt)}</span><span class="val" style="color:var(--${zona(r.v)})">${r.v}</span><div class="grow">${esc(r.m)}${r.n?`<div class="mut">${esc(r.n)}</div>`:""}</div><button class="btn del" data-x="${esc(r.id)}" aria-label="Excluir">✕</button></div>`
+    :`<div class="row"><span class="mut">${hStr(dt)}</span><span class="val">💊</span><div class="grow">${esc(r.nome)} <span class="mut">${esc(r.q)} ${esc(r.u)}</span>${r.n?`<div class="mut">${esc(r.n)}</div>`:""}</div><button class="btn del" data-x="${esc(r.id)}" aria-label="Excluir">✕</button></div>`});
+  $("#lista").innerHTML=html||'<div class="mut" style="margin-top:8px">Nenhum registro no período.</div>';
+}
+$("#lista").addEventListener("click",e=>{const b=e.target.closest("[data-x]");if(b)confirmar("Excluir este registro?",()=>remove(b.dataset.x))});
+$("#copiar").onclick=async()=>{
+  const ini=inPeriod(),rs=[...list("g"),...list("d")].filter(r=>r.t>=ini).sort((a,b)=>a.t-b.t);
+  const txt=["Data;Hora;Tipo;Valor/Dose;Detalhe;Observação",...rs.map(r=>{const d=new Date(r.t);return[d.toLocaleDateString("pt-BR"),hStr(d),r.k==="g"?"Glicemia":"Remédio",r.k==="g"?r.v+" mg/dL":r.q+" "+r.u,r.k==="g"?r.m:r.nome,(r.n||"").replace(/;/g,",")].join(";")})].join("\n");
+  try{await navigator.clipboard.writeText(txt);toast("Relatório copiado ("+rs.length+" registros)")}catch(e){toast("Não foi possível copiar")}
+};
+
+/* ---------- backup ---------- */
+const hojeStr=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+$("#bk-exp").onclick=async()=>{const nome="gc-glico-backup-"+hojeStr()+".json",blob=new Blob([JSON.stringify({app:"gc-glico",v:1,data:new Date().toISOString(),items:readAll()},null,1)],{type:"application/json"});
+  try{const f=new File([blob],nome,{type:"application/json"});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:"Backup GC GLICO"});return}}catch(e){if(e&&e.name==="AbortError")return}
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=nome;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)};
+$("#bk-imp").onclick=()=>$("#bk-file").click();
+$("#bk-file").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;try{const o=JSON.parse(await f.text());if(!o||o.app!=="gc-glico"||typeof o.items!=="object")throw 0;
+  const n=Object.keys(o.items).length;if(!confirm("Restaurar o backup de "+new Date(o.data).toLocaleDateString("pt-BR")+" ("+n+" registros)? Os dados atuais deste aparelho serão substituídos."))return;
+  if(writeAll(o.items)){items=readAll();applyCfg();renderAll();toast("Backup restaurado");cloudAfterRestore()}}catch(err){toast("Arquivo de backup inválido")}};
+
+/* ---------- nuvem (Firebase): login Google + sincronização. O app continua funcionando sem ela ---------- */
+const FBCFG={apiKey:"AIzaSyCHORoV1CDP93rzN2jp7dvzD6M6MlNottU",authDomain:"gc-glico.firebaseapp.com",projectId:"gc-glico",storageBucket:"gc-glico.firebasestorage.app",messagingSenderId:"968630569975",appId:"1:968630569975:web:45bcdb0fe1fb4024ff3cf2"};
+const SDK="https://www.gstatic.com/firebasejs/11.0.2/";
+let C=null,cloudMsg="";
+const itemsCol=()=>C.FS.collection(C.db,"users",C.user.uid,"items");
+function cloudErr(e){const c=e&&e.code||"";setStatus(c==="permission-denied"?"Conta sem permissão":"Sem sincronizar");cloudMsg=c==="permission-denied"?"Esta conta Google não tem permissão. Entre com a conta autorizada.":"Não foi possível sincronizar agora. Os dados continuam salvos neste aparelho."; drawConta()}
+function cloudPush(id,o){if(!C||!C.user)return;try{C.FS.setDoc(C.FS.doc(C.db,"users",C.user.uid,"items",id),o).catch(cloudErr)}catch(e){}}
+function cloudDel(id){if(!C||!C.user)return;try{C.FS.setDoc(C.FS.doc(C.db,"users",C.user.uid,"items",id),{_del:true,_u:Date.now(),k:"x"}).catch(cloudErr)}catch(e){}}
+function cloudAfterRestore(){if(!C||!C.user)return;const a=readAll(),now=Date.now();Object.keys(a).forEach(id=>{a[id]._u=now;cloudPush(id,a[id])});writeAll(a);items=a;
+  Object.keys(C.ids||{}).forEach(id=>{if(!(id in a))cloudDel(id)})}
+function drawConta(){
+  const logged=!!(C&&C.user);
+  $("#st-login").hidden=!(C&&!C.user);
+  $("#conta-in").hidden=logged;$("#conta-out").hidden=!logged;
+  $("#conta-txt").textContent=!C?"A nuvem não carregou (sem internet ou bloqueada). O app funciona normalmente e guarda tudo neste aparelho.":logged?("Conectado como "+(C.user.email||"")+". "+(cloudMsg||"Seus registros são sincronizados automaticamente.")):"Entre com sua conta Google para guardar os dados na nuvem. Ao instalar o app em outro celular e entrar com a mesma conta, os registros voltam sozinhos."}
+function onUser(u){
+  if(C.unsub){C.unsub();C.unsub=null}C.synced=false;C.ids={};cloudMsg="";
+  if(!u){setStatus("Salvo neste aparelho");drawConta();return}
+  setStatus("Sincronizando…");drawConta();
+  C.unsub=C.FS.onSnapshot(itemsCol(),snap=>{
+    const loc=readAll();let changed=false;
+    snap.docs.forEach(d=>{const id=d.id,c=d.data();C.ids[id]=c._u||0;const l=loc[id];
+      if(c._del){if(l&&(l._u||0)<=(c._u||0)){delete loc[id];changed=true}return}
+      if(!l||(c._u||0)>(l._u||0)){loc[id]=c;changed=true}});
+    if(changed){writeAll(loc);items=loc;applyCfg();renderAll()}
+    if(snap.metadata.fromCache&&!C.synced){setStatus("Sem conexão: usando cópia do aparelho");return}
+    if(!C.synced){C.synced=true;
+      const a=readAll();let mod=false;
+      Object.keys(a).forEach(id=>{const o=a[id];if(!o._u){o._u=o.t||1;mod=true}
+        if(!(id in C.ids)||(o._u>C.ids[id]))cloudPush(id,o)});
+      if(mod){writeAll(a);items=a}}
+    setStatus("☁ Sincronizado ✓");cloudMsg="";drawConta()
+  },cloudErr)}
+async function cloudInit(){
+  try{
+    const [A,AU,FS]=await Promise.all([import(SDK+"firebase-app.js"),import(SDK+"firebase-auth.js"),import(SDK+"firebase-firestore.js")]);
+    const app=A.initializeApp(FBCFG),auth=AU.getAuth(app);
+    let db;try{db=FS.initializeFirestore(app,{localCache:FS.persistentLocalCache()})}catch(e){db=FS.getFirestore(app)}
+    C={AU,FS,auth,db,user:null,unsub:null,ids:{},synced:false};
+    AU.onAuthStateChanged(auth,u=>{C.user=u;onUser(u)});
+    drawConta();
+  }catch(e){C=null;setStatus("Só neste aparelho");drawConta()}
+}
+async function entrar(){
+  if(!C){toast("A nuvem não carregou. Verifique a internet e abra o app de novo.");return}
+  try{await C.AU.signInWithPopup(C.auth,new C.AU.GoogleAuthProvider())}
+  catch(e){const c=e&&e.code||"";
+    if(c==="auth/popup-blocked"){try{await C.AU.signInWithRedirect(C.auth,new C.AU.GoogleAuthProvider())}catch(_){toast("Não foi possível abrir o login")}}
+    else if(c!=="auth/popup-closed-by-user"&&c!=="auth/cancelled-popup-request")toast("Não foi possível entrar. Tente de novo.")}}
+$("#st-login").onclick=entrar;$("#conta-in").onclick=entrar;
+$("#conta-out").onclick=async()=>{if(!C)return;if(!confirm("Sair da conta? Os dados continuam salvos neste aparelho, mas deixam de sincronizar."))return;try{await C.AU.signOut(C.auth)}catch(e){}};
+if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+momento=sugMomento();drawMom();resetDates();initStore();cloudInit();
+</script>
+</body>
+</html>
