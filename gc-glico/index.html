@@ -438,7 +438,7 @@ function onUser(u){
   if(C.unsub){C.unsub();C.unsub=null}C.synced=false;C.ids={};cloudMsg="";
   if(!u){setStatus("Salvo neste aparelho");drawConta();return}
   setStatus("Sincronizando…");drawConta();
-  C.unsub=C.FS.onSnapshot(itemsCol(),snap=>{
+  C.unsub=C.FS.onSnapshot(itemsCol(),{includeMetadataChanges:true},snap=>{
     const loc=readAll();let changed=false;
     snap.docs.forEach(d=>{const id=d.id,c=d.data();C.ids[id]=c._u||0;const l=loc[id];
       if(c._del){if(l&&(l._u||0)<=(c._u||0)){delete loc[id];changed=true}return}
