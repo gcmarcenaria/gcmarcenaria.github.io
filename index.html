@@ -187,6 +187,7 @@
   .aba[aria-selected="true"] { background: var(--grafite); border-color: var(--grafite); color: var(--branco); }
   .grade { margin-top: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .grade[hidden] { display: none; }
+  .credito { grid-column: 1 / -1; margin-top: 6px; font-size: 13px; line-height: 1.5; color: var(--mogno); }
   .foto {
     position: relative; padding: 0; border: 0; background: var(--linho-2);
     border-radius: 14px; overflow: hidden; cursor: zoom-in; aspect-ratio: 1;
@@ -374,16 +375,17 @@
       <button class="aba" role="tab" id="aba-3d" aria-controls="grade-3d" aria-selected="false">Projetos em 3D</button>
     </div>
     <div class="grade" id="grade-obras" role="tabpanel" aria-labelledby="aba-obras">
-      <button class="foto"><img src="img/sala-01.jpg" alt="Sala com painel de TV e estante em madeira" loading="lazy"><span>Sala</span></button>
+      <button class="foto" data-credito="Projeto original: Vera Miranda, designer de interiores. Alterações pedidas pelo cliente e execução: GC Projetos e Marcenaria."><img src="img/sala-01.jpg" alt="Sala com painel de TV e estante em madeira" loading="lazy"><span>Sala</span></button>
       <button class="foto"><img src="img/cozinha-01.jpg" alt="Cozinha com ilha e bancada escura" loading="lazy"><span>Cozinha</span></button>
       <button class="foto alta"><img src="img/quarto-05.jpg" alt="Quarto com painel ripado escuro e cabeceira" loading="lazy"><span>Quarto</span></button>
-      <button class="foto"><img src="img/varanda-02.jpg" alt="Área gourmet com armário e prateleira iluminada" loading="lazy"><span>Área gourmet</span></button>
+      <button class="foto" data-credito="Projeto original: Vera Miranda, designer de interiores. Alterações pedidas pelo cliente e execução: GC Projetos e Marcenaria."><img src="img/varanda-02.jpg" alt="Área gourmet com armário e prateleira iluminada" loading="lazy"><span>Área gourmet</span></button>
       <button class="foto"><img src="img/comercial-01.jpg" alt="Balcão de recepção em madeira e pedra com iluminação" loading="lazy"><span>Recepção</span></button>
-      <button class="foto"><img src="img/sala-02.jpg" alt="Estante de sala de jantar em madeira com bar" loading="lazy"><span>Sala de jantar</span></button>
+      <button class="foto" data-credito="Projeto original: Vera Miranda, designer de interiores. Alterações pedidas pelo cliente e execução: GC Projetos e Marcenaria."><img src="img/sala-02.jpg" alt="Estante de sala de jantar em madeira com bar" loading="lazy"><span>Sala de jantar</span></button>
       <button class="foto"><img src="img/cozinha-02.jpg" alt="Cozinha com torre de eletros espelhada" loading="lazy"><span>Cozinha</span></button>
-      <button class="foto alta"><img src="img/varanda-01.jpg" alt="Varanda gourmet com bancada, adega e nicho iluminado" loading="lazy"><span>Varanda</span></button>
-      <button class="foto"><img src="img/quarto-03.jpg" alt="Cabeceira iluminada com criado-mudo" loading="lazy"><span>Quarto</span></button>
+      <button class="foto alta" data-credito="Projeto original: Vera Miranda, designer de interiores. Alterações pedidas pelo cliente e execução: GC Projetos e Marcenaria."><img src="img/varanda-01.jpg" alt="Varanda gourmet com bancada, adega e nicho iluminado" loading="lazy"><span>Varanda</span></button>
+      <button class="foto" data-credito="Projeto original: Vera Miranda, designer de interiores. Alterações pedidas pelo cliente e execução: GC Projetos e Marcenaria."><img src="img/quarto-03.jpg" alt="Cabeceira iluminada com criado-mudo" loading="lazy"><span>Quarto</span></button>
       <button class="foto"><img src="img/comercial-09.jpg" alt="Recepção comercial com painel ripado e balcão" loading="lazy"><span>Comercial</span></button>
+      <p class="credito">Salas (também a foto do início da página), área gourmet, varanda e quarto com cabeceira iluminada: projeto original de Vera Miranda, designer de interiores. Alterações pedidas pelo cliente e execução: GC Projetos e Marcenaria.</p>
     </div>
     <div class="grade" id="grade-3d" role="tabpanel" aria-labelledby="aba-3d" hidden>
       <button class="foto"><img src="img/render-05.jpg" alt="Projeto 3D de suíte com armário em madeira" loading="lazy"><span>Projeto 3D</span></button>
@@ -502,7 +504,8 @@
     const img = fotos[atual].querySelector("img");
     visorImg.src = img.src;
     visorImg.alt = img.alt;
-    visorLegenda.textContent = img.alt;
+    const credito = img.parentElement.dataset.credito;
+    visorLegenda.textContent = img.alt + (credito ? ". " + credito : "");
   }
   document.querySelectorAll(".foto").forEach(botao => botao.addEventListener("click", () => {
     fotos = [...botao.parentElement.querySelectorAll(".foto")];
